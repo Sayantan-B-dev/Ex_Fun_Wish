@@ -153,7 +153,7 @@ export function Door({ room, onEnter, focused = false, opening = false }: DoorPr
         text={getDoorLabel(room.id)}
         position={[0, 3.24, 0.16]}
         size={[2.15, 0.32]}
-        fontSize={44}
+        fontSize={28}
         fontWeight={600}
         color={room.palette.text}
         opacity={0.94}

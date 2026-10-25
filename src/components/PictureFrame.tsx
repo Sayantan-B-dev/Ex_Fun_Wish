@@ -198,11 +198,10 @@ export function PictureFrame({
           text={caption ?? ""}
           position={[0, 0, 0.088]}
           size={[width * 0.9, height * 0.2]}
-          fontSize={40}
+          fontSize={24}
           fontWeight={500}
           color="#f6ebdd"
           opacity={showCaption ? 0.96 : 0}
-          fontFamily='"Trebuchet MS", "Segoe UI", sans-serif'
         />
       </group>
 

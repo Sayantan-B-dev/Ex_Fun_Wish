@@ -1,16 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
 
 export const metadata: Metadata = {
   title: "Three-Room Birthday Experience",
@@ -20,10 +9,23 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
+    <html lang="en" className="h-full antialiased">
+      {/* Google Fonts embed for Montenegrin Gothic One (preconnect + stylesheet). */}
+      <link rel="preconnect" href="https://fonts.googleapis.com" />
+      <link
+        rel="preconnect"
+        href="https://fonts.gstatic.com"
+        crossOrigin="anonymous"
+      />
+      {/* Shared root layout, so the font persists across routes; the rule only
+          targets pages-router page-level links. Precedence is what makes React
+          hoist the stylesheet into <head> instead of leaving it under <html>. */}
+      {/* eslint-disable-next-line @next/next/no-page-custom-font */}
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Montenegrin+Gothic+One&display=swap"
+        precedence="default"
+      />
       <body className="h-full bg-[#10101a] text-[#f6ebdd]">{children}</body>
     </html>
   );

@@ -44,49 +44,81 @@ export function WallText({
   text,
   position,
   size,
-  fontSize = 96,
+  fontSize = 48,
   fontWeight = 600,
   color = "#f6ebdd",
   opacity = 1,
-  fontFamily = 'Georgia, "Times New Roman", serif',
+  fontFamily = '"Montenegrin Gothic One", serif',
 }: WallTextProps) {
   const [width, height] = size;
   const [texture, setTexture] = useState<CanvasTexture | null>(null);
 
-  // Layout effect so the untextured material is never shown for a frame.
+  // Draw immediately so the text is readable from the first frame, then redraw
+  // once the webfont has loaded: Canvas2D falls back silently before that, but
+  // waiting for the font request first leaves a blank plane for the visit.
   useLayoutEffect(() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = TEXTURE_WIDTH;
-    canvas.height = Math.max(64, Math.round((TEXTURE_WIDTH * height) / width));
+    let cancelled = false;
+    let drawn: CanvasTexture | null = null;
 
-    const context = canvas.getContext("2d");
-    if (!context) return;
+    const draw = () => {
+      if (cancelled) return;
 
-    context.clearRect(0, 0, canvas.width, canvas.height);
-    context.fillStyle = color;
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-    context.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
+      const canvas = document.createElement("canvas");
+      canvas.width = TEXTURE_WIDTH;
+      canvas.height = Math.max(64, Math.round((TEXTURE_WIDTH * height) / width));
 
-    const lines = wrapLines(
-      context,
-      text,
-      canvas.width - HORIZONTAL_PADDING * 2,
-    );
-    const lineHeight = fontSize * 1.18;
-    const startY = canvas.height / 2 - ((lines.length - 1) * lineHeight) / 2;
+      const context = canvas.getContext("2d");
+      if (!context) return;
 
-    lines.forEach((line, index) => {
-      context.fillText(line, canvas.width / 2, startY + index * lineHeight);
-    });
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      context.fillStyle = color;
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
+      // Small drop shadow so light wall text stays readable on bright walls.
+      context.shadowColor = "rgba(0, 0, 0, 0.55)";
+      context.shadowBlur = 8;
+      context.shadowOffsetY = 2;
 
-    const nextTexture = new CanvasTexture(canvas);
-    nextTexture.colorSpace = SRGBColorSpace;
-    nextTexture.anisotropy = 4;
-    setTexture(nextTexture);
+      const lines = wrapLines(
+        context,
+        text,
+        canvas.width - HORIZONTAL_PADDING * 2,
+      );
+      const lineHeight = fontSize * 1.18;
+      const startY = canvas.height / 2 - ((lines.length - 1) * lineHeight) / 2;
 
-    return () => nextTexture.dispose();
+      lines.forEach((line, index) => {
+        context.fillText(line, canvas.width / 2, startY + index * lineHeight);
+      });
+
+      const nextTexture = new CanvasTexture(canvas);
+      nextTexture.colorSpace = SRGBColorSpace;
+      nextTexture.anisotropy = 4;
+
+      const previous = drawn;
+      drawn = nextTexture;
+      setTexture(nextTexture);
+      previous?.dispose();
+    };
+
+    draw();
+
+    // Upgrade pass: redraw once the webfont settles, success or failure.
+    if (typeof document.fonts?.load === "function") {
+      document.fonts
+        .load(`${fontWeight} ${fontSize}px ${fontFamily}`)
+        .then(draw, () => undefined);
+    }
+
+    return () => {
+      cancelled = true;
+      drawn?.dispose();
+    };
   }, [text, width, height, fontSize, fontWeight, color, fontFamily]);
+
+  // A plane without its texture would render as a solid white block.
+  if (!texture) return null;
 
   return (
     <mesh position={position}>

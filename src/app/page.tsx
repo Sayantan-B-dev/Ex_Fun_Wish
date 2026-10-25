@@ -13,13 +13,13 @@ export default function Home() {
         aria-hidden
         className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center"
       >
-        <p className="text-[0.6rem] font-semibold uppercase tracking-[0.42em] text-[#c99b52]">
+        <p className="text-[0.75rem] font-semibold uppercase tracking-[0.42em] text-[#c99b52]">
           {startRoom.eyebrow}
         </p>
-        <p className="font-serif text-3xl text-[#f6ebdd] sm:text-4xl">
+        <p className="font-display text-3xl text-[#f6ebdd] sm:text-4xl">
           {startRoom.title}
         </p>
-        <p className="text-[0.65rem] uppercase tracking-[0.3em] text-[#f6ebdd]/40">
+        <p className="text-[0.8rem] uppercase tracking-[0.3em] text-[#f6ebdd]/40">
           Lighting the room
         </p>
       </div>
