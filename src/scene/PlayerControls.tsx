@@ -14,6 +14,7 @@ import {
   Vector3,
   type PerspectiveCamera as ThreePerspectiveCamera,
 } from "three";
+import type { PointerLockControls as PointerLockControlsImpl } from "three-stdlib";
 import { DOOR_CENTER } from "@/components/Door";
 import {
   BACK_WALL_INNER_Z,
@@ -31,6 +32,17 @@ const BACK_LIMIT = BACK_WALL_INNER_Z + PLAYER_RADIUS;
 const FRONT_LIMIT = ROOM_DIMENSIONS.depth / 2 - PLAYER_RADIUS;
 const DOOR_RANGE = 3.4;
 const AIM_THRESHOLD = 0.55;
+const JUMP_VELOCITY = 5.4;
+/** Heavier gravity keeps the drop from floating; the jump arc stays short. */
+const GRAVITY = 20;
+/** Chrome silently ignores lock requests for ~1s after Esc released the pointer. */
+const LOCK_COOLDOWN_MS = 1300;
+
+/** The camera angles the profile avatar mirrors. */
+export type CameraLook = {
+  yaw: number;
+  pitch: number;
+};
 
 const MOVE_CODES = new Set([
   "KeyW",
@@ -54,6 +66,10 @@ type PlayerControlsProps = {
   moveSpeed: number;
   recentreKey: number;
   paused: boolean;
+  fov: number;
+  cameraLookRef: { current: CameraLook };
+  /** Filled with the guarded lock request so the pause prompt can use it. */
+  lockRequestRef: { current: (() => void) | null };
 };
 
 function clamp(value: number, min: number, max: number) {
@@ -69,13 +85,27 @@ export function PlayerControls({
   moveSpeed,
   recentreKey,
   paused,
+  fov,
+  cameraLookRef,
+  lockRequestRef,
 }: PlayerControlsProps) {
-  const size = useThree((state) => state.size);
   const gl = useThree((state) => state.gl);
   const cameraRef = useRef<ThreePerspectiveCamera>(null);
   const keysRef = useRef<Record<string, boolean>>({});
   const focusedRef = useRef(false);
   const pausedRef = useRef(paused);
+  const verticalVelocity = useRef(0);
+  const airborne = useRef(false);
+  const controlsRef = useRef<PointerLockControlsImpl>(null);
+  const lastUnlockAt = useRef(0);
+
+  const supportsPointerLock = useMemo(
+    () =>
+      typeof document !== "undefined" &&
+      "pointerLockElement" in document &&
+      window.matchMedia("(pointer: fine)").matches,
+    [],
+  );
 
   useEffect(() => {
     pausedRef.current = paused;
@@ -90,10 +120,38 @@ export function PlayerControls({
   const doorCenter = useMemo(() => new Vector3(...DOOR_CENTER), []);
   const euler = useMemo(() => new Euler(0, 0, 0, "YXZ"), []);
 
-  const portrait = size.width / Math.max(size.height, 1) < 0.85;
-
   const handleLock = useCallback(() => onLockChange(true), [onLockChange]);
-  const handleUnlock = useCallback(() => onLockChange(false), [onLockChange]);
+  const handleUnlock = useCallback(() => {
+    lastUnlockAt.current = Date.now();
+    onLockChange(false);
+  }, [onLockChange]);
+
+  // A single guarded path: asking for the pointer while another request is in
+  // flight, or during the browser's post-Esc cooldown, only logs a pointer
+  // lock error and leaves the visitor without mouse look.
+  const requestLock = useCallback(() => {
+    const controls = controlsRef.current;
+    if (!supportsPointerLock || !controls || document.pointerLockElement) return;
+    if (Date.now() - lastUnlockAt.current < LOCK_COOLDOWN_MS) return;
+
+    // Lock the element the controls listen on, so their lock/unlock events fire.
+    const element = controls.domElement;
+    if (!element) return;
+
+    try {
+      const request: unknown = element.requestPointerLock();
+      if (request instanceof Promise) request.catch(() => {});
+    } catch {
+      // Pointer lock needs a user gesture; the next click tries again.
+    }
+  }, [supportsPointerLock]);
+
+  useEffect(() => {
+    lockRequestRef.current = requestLock;
+    return () => {
+      lockRequestRef.current = null;
+    };
+  }, [lockRequestRef, requestLock]);
 
   const tryEnter = useCallback(() => {
     if (focusedRef.current) onEnter();
@@ -111,9 +169,13 @@ export function PlayerControls({
     camera.rotation.set(0, 0, 0);
     camera.updateMatrixWorld();
 
+    verticalVelocity.current = 0;
+    airborne.current = false;
+    cameraLookRef.current.yaw = 0;
+    cameraLookRef.current.pitch = 0;
     focusedRef.current = false;
     onFocusChange(false);
-  }, [resetKey, onFocusChange]);
+  }, [resetKey, onFocusChange, cameraLookRef]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -128,6 +190,15 @@ export function PlayerControls({
       }
 
       if (pausedRef.current) return;
+
+      if (event.code === "Space") {
+        event.preventDefault();
+        if (!airborne.current) {
+          verticalVelocity.current = JUMP_VELOCITY;
+          airborne.current = true;
+        }
+        return;
+      }
 
       if (event.code === "KeyE" && focusedRef.current) {
         event.preventDefault();
@@ -213,23 +284,36 @@ export function PlayerControls({
     window.addEventListener("pointerup", handleTouchUp);
     window.addEventListener("pointercancel", handleTouchUp);
 
-    const handleClick = () => {
+    const handleClick = (event: MouseEvent) => {
       if (pausedRef.current) return;
-      // Pointer lock may sit on the R3F container rather than the canvas, so
-      // check that anything is locked instead of one specific element.
-      if (document.pointerLockElement && focusedRef.current) onEnter();
+
+      // While the pointer is locked, clicks land on the R3F event container,
+      // which is an ancestor of the canvas; HUD clicks are on neither.
+      const target = event.target;
+      const onRoom =
+        target instanceof Element &&
+        (target === gl.domElement || target.contains(gl.domElement));
+      if (!onRoom) return;
+
+      if (document.pointerLockElement) {
+        if (focusedRef.current) onEnter();
+        return;
+      }
+
+      // First click on the room arms mouse look.
+      requestLock();
     };
 
-    canvas.addEventListener("click", handleClick);
+    window.addEventListener("click", handleClick);
 
     return () => {
-      canvas.removeEventListener("click", handleClick);
+      window.removeEventListener("click", handleClick);
       canvas.removeEventListener("pointerdown", handleTouchDown);
       window.removeEventListener("pointermove", handleTouchMove);
       window.removeEventListener("pointerup", handleTouchUp);
       window.removeEventListener("pointercancel", handleTouchUp);
     };
-  }, [gl, euler, onEnter, sensitivity]);
+  }, [gl, euler, onEnter, sensitivity, requestLock]);
 
   useFrame((_, delta) => {
     const camera = cameraRef.current;
@@ -246,6 +330,8 @@ export function PlayerControls({
       (keys.KeyA || keys.ArrowLeft ? 1 : 0);
 
     euler.setFromQuaternion(camera.quaternion, "YXZ");
+    cameraLookRef.current.yaw = euler.y;
+    cameraLookRef.current.pitch = euler.x;
     forward.set(-Math.sin(euler.y), 0, -Math.cos(euler.y));
     right.set(Math.cos(euler.y), 0, -Math.sin(euler.y));
 
@@ -261,12 +347,24 @@ export function PlayerControls({
         keys.ShiftLeft || keys.ShiftRight ? SPRINT_MULTIPLIER : 1;
       camera.position.addScaledVector(move, moveSpeed * sprint * step);
       camera.position.x = clamp(camera.position.x, -X_LIMIT, X_LIMIT);
-      camera.position.y = PLAYER_HEIGHT;
       camera.position.z = clamp(
         camera.position.z,
         BACK_LIMIT,
         FRONT_LIMIT,
       );
+    }
+
+    if (airborne.current) {
+      verticalVelocity.current -= GRAVITY * step;
+      camera.position.y += verticalVelocity.current * step;
+
+      if (camera.position.y <= PLAYER_HEIGHT) {
+        camera.position.y = PLAYER_HEIGHT;
+        verticalVelocity.current = 0;
+        airborne.current = false;
+      }
+    } else {
+      camera.position.y = PLAYER_HEIGHT;
     }
 
     camera.getWorldDirection(lookDirection);
@@ -283,23 +381,22 @@ export function PlayerControls({
     }
   });
 
-  const supportsPointerLock =
-    typeof document !== "undefined" &&
-    "pointerLockElement" in document &&
-    window.matchMedia("(pointer: fine)").matches;
-
   return (
     <>
       <PerspectiveCamera
         ref={cameraRef}
         makeDefault
-        fov={portrait ? 72 : 55}
+        fov={fov}
         near={0.08}
         far={40}
       />
       {supportsPointerLock ? (
         <PointerLockControls
-          selector="#room-canvas"
+          ref={controlsRef}
+          // Clicks are handled on the canvas so every lock request goes through
+          // one guarded path. This selector matches nothing on purpose: drei
+          // would otherwise add its own unguarded click listener.
+          selector="#pointer-lock-managed-by-the-canvas"
           pointerSpeed={sensitivity}
           onLock={handleLock}
           onUnlock={handleUnlock}
