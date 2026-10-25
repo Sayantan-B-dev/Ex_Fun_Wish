@@ -37,6 +37,7 @@ Think like two experienced developers reviewing each other’s work: question un
 - The door's displayed destination and actual destination must derive from the same data, not from two duplicated strings.
 - Keep one visible door per room. A portal transition is sufficient; do not introduce physical corridors or room-to-room collision logic for this requirement.
 - Keep one persistent React Three Fiber `Canvas` inside a client-only boundary (for example a small `SceneRoot` client component). Change the active room within the scene rather than remounting the whole canvas on every door click.
+- The profile avatar is the one exception: a tiny second canvas for the rotating model preview, kept outside the room scene so it cannot disturb pointer lock or the room's pointer events.
 - Never import `three`, R3F, or the scene components into a server component; that breaks the static prerender path.
 - If the site is deployed as static files, use `output: 'export'` in `next.config.ts` and keep images and asset URLs compatible with that choice.
 - Render the active room, with only the minimum extra preloading needed to make the next room feel immediate.
@@ -44,9 +45,14 @@ Think like two experienced developers reviewing each other’s work: question un
 ### Current implementation map
 
 - `src/app/page.tsx` is the server entry. It renders the client-only scene and the page heading.
-- `src/scene/SceneRoot.tsx` owns the WebGL check, the single `Canvas`, active-room state, the door-open plus fade transition, the options dialog state, the in-world door prompt, next-room photo preload, and the fallbacks.
-- `src/components/OptionsDialog.tsx` is the Esc/start dialog: room message, look sensitivity, move speed, recentre and Explore.
+- `src/scene/SceneRoot.tsx` owns the WebGL check, the single `Canvas`, active-room state, the cake state, the door-open plus fade transition, the menu and pause state, the in-world door prompt, next-room photo preload, and the fallbacks. Its module body also installs three's `setConsoleFunction` hook to drop the `Clock` deprecation notice that @react-three/fiber still triggers per canvas, while forwarding every other three.js warning and error.
+- `src/components/OptionsDialog.tsx` is the Esc menu, laid out in three columns: the profile preview (draggable) with its stats, the settings (look sensitivity, WASD speed, field of view, recentre, reset) and the control list. There is no Explore button.
+- `src/components/PauseOverlay.tsx` is the paused state shown whenever the room is unlocked and the menu is closed: blurred scene, a centred “Click to interact” panel and a Menu shortcut. That click is what re-requests the pointer lock, because the browser rejects a lock requested from the Esc keydown itself.
 - `src/components/IntroOverlay.tsx` is the replaceable HTML intro shown until the first frame is drawable.
+- `src/components/Candle.tsx` is the shared candle: one lathed flame geometry reused by every candle, with a wobble that respects reduced motion.
+- `src/components/Cake.tsx` is the birthday cake: `F` blows out the candles and separates the eight slices, right-click eats a slice, and the empty stand summons a new cake. The profile counts whole cakes, so the score moves only when the last slice goes.
+- `src/components/CakeBurst.tsx` fires five emoji sprites out of the cake in three waves when a whole cake is finished. It builds and animates them imperatively in `useFrame` (no React state per frame) and skips entirely under reduced motion.
+- `src/components/ProfileCard.tsx` is the bottom-right stat card: player model that turns with the camera's yaw and pitch, name, aura, cakes eaten and the menu trigger. Its `ProfileAvatar` and `ProfileFacts` are reused by the menu.
 - `src/content/rooms.ts` is the single source of truth for room order, titles, copy, palettes, text colours, frame captions with photo paths, and next-room links.
 - `src/components/PictureFrame.tsx` shows the caption on the photo itself once the visitor is close and hovers or taps it.
 - `src/rooms/` contains the three room compositions.
@@ -98,6 +104,8 @@ Specific rules:
 ## 6. Visual and content integrity
 
 - Follow `DESIGN.md`: stylized anime-inspired shapes and colour design, supported by believable lighting/material response rather than flat cartoon visuals alone.
+- Typography is one typeface — **Montenegrin Gothic One** — loaded in `layout.tsx` with the Google Fonts `<link>` embed. The generated `font-sans`, `font-display`, `font-mono` and `font-script` utilities all resolve to it; do not add a second font family, an ad-hoc font stack, or a second font pipeline. Body text and 3D wall text carry a small dark shadow for readability.
+- Overlays use the `.glass` / `.glass-chip` classes in `globals.css` for frosted transparency, with `rounded-lg` panels and `rounded-md` buttons. Do not reintroduce pill corners or opaque panels.
 - Keep visual polish coherent across all rooms while allowing their themes to differ.
 - Keep wall text readable at the intended camera distance. Do not crowd every wall with copy.
 - Use user-provided photos, text, and manually selected textures when available. Keep placeholder assets clearly temporary in code and easy to replace.
@@ -110,6 +118,7 @@ Specific rules:
 
 ## 7. Accessibility and interaction
 
+- Keep one guarded pointer-lock path in `PlayerControls`: request the lock on the element the controls listen to, skip requests while locked or during the browser's post-Esc cooldown, and let a click on the room be that request. Duplicate or early requests only log a pointer-lock error.
 - The door should work with mouse, keyboard, and touch.
 - Provide a clear pointer/hover state and a visible destination label; do not rely only on colour or animation to signal interactivity.
 - Keep clickable targets large enough to use comfortably.

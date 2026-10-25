@@ -80,6 +80,7 @@ Suggested door label: **“Continue to Her Birthday”**.
 - Make “Happy Birthday” the dominant text element.
 - Use warmer light and slightly stronger highlights, but avoid blowing out pale walls or skin tones in photos.
 - Prefer a few deliberate decorations over a dense party asset pack.
+- The cake is the interactive centrepiece: `F` blows out the candles and cuts it into eight separated slices, a right-click eats a slice, and once the stand is empty a click summons a fresh cake. The profile counts whole cakes, not slices. Keep its prompt close to the cake and its feedback immediate.
 
 Suggested door label: **“Enter All Your Wishes”**.
 
@@ -147,7 +148,8 @@ Use art direction first, effects second.
 - Keep image crop/fit configurable. Use consistent frame ratios unless the photograph makes another ratio clearly better.
 - Show a tasteful placeholder while an image loads. A failed picture should not make the frame disappear.
 - Use descriptive filenames and alt text where the content is represented in HTML. Avoid adding invented personal details or generic filler messages.
-- Use a locally hosted font file when custom typography is important. Always confirm its license.
+- Typography is a single typeface across the project — **Montenegrin Gothic One**, loaded with the Google Fonts `<link>` embed in `layout.tsx`. Every font utility (`font-sans`, `font-display`, `font-mono`, `font-script`) resolves to it, and 3D wall and caption text draws from the same family; text carries a small drop shadow so light copy stays readable over bright walls.
+- Overlays (menu, pause prompt, profile card, HUD chips) use frosted glass: translucent dark fill, backdrop blur, thin light border and a soft inner highlight. Corners stay sharp — panels `rounded-lg`, buttons and chips `rounded-md` — not pill-shaped.
 
 ## 11. Door interaction and transitions
 
@@ -155,7 +157,7 @@ Use art direction first, effects second.
 - The door's label must match the destination configured in the room data.
 - Make the interaction work with a pointer, touch, and keyboard. Include a visible hover/focus response.
 - Let the door swing on its hinge as the visitor enters, then use one short fade for the room change. Skip the hinge animation under reduced motion.
-- Keep viewer preferences (look sensitivity, WASD speed) and the short room message in one options dialog. It opens on first load and on `Esc`, and its primary action dismisses it and starts mouse look directly.
+- Keep viewer preferences (look sensitivity, WASD speed, field of view), the profile card and the short room message in one menu. It opens on first load and on `Esc`. Closing it leaves the room paused behind a centred “Click to interact” prompt: the browser refuses a fresh pointer lock requested from the same `Esc` press, so the click is the reliable way back in.
 - Keep the next room title or destination visible enough to orient the visitor after the transition.
 - Do not make a long intro, animation, sound, or image load mandatory before users can continue.
 - Respect reduced-motion preferences by shortening or disabling non-essential movement.
@@ -218,10 +220,15 @@ src/app/page.tsx                  server component, hidden page heading, static 
        │         ├─ RoomShell     walls, floor, ceiling, trim, and lights
        │         ├─ WallText      local canvas texture, no remote font
        │         ├─ PictureFrame  photo loading, placeholder, hover captions
+       │         ├─ Cake          candle cake, slice eating, flame flicker
+       │         ├─ CakeBurst     emoji waves fired when a whole cake is eaten
+       │         ├─ Candle        shared lathed flame and wobble, used by both rooms
        │         └─ Door          clickable 3D door, destination label, hinge swing
        ├─ IntroOverlay            replaceable HTML intro, fades on first frame
-       ├─ OptionsDialog           Esc/start dialog: message, settings, Explore
-       └─ HTML overlay            header, progress, control hint, options, status
+       ├─ OptionsDialog           Esc menu: profile, settings (incl. FOV), controls
+       ├─ PauseOverlay            paused prompt: blurred room, click to interact, menu shortcut
+       ├─ ProfileCard             camera-following model, name, aura, cakes eaten, menu
+       └─ HTML overlay            header, progress, control hint, cake prompt, status
 
 src/content/rooms.ts              room data and navigation graph
 src/tests/rooms.test.ts           loop, label, and placeholder checks
@@ -229,7 +236,7 @@ src/tests/rooms.test.ts           loop, label, and placeholder checks
 
 **Data flow:** `content/rooms.ts` defines `greatness -> birthday -> wishes -> greatness` and each room's content. `SceneRoot` owns the active room. The door label is computed from the current room's `next` field, so the visible destination and the actual destination cannot drift. The 3D door and the HTML button call the same transition function.
 
-**Loading and failure:** the server renders the page shell. `SceneRoot` checks WebGL in the browser, then mounts the Canvas. If WebGL is missing, the page shows a plain HTML fallback. The door is reached in the room itself: click it, or walk close and press `E` once the prompt appears. The options dialog repeats which room the door leads to and is always one `Esc` away.
+**Loading and failure:** the server renders the page shell. `SceneRoot` checks WebGL in the browser, then mounts the Canvas. If WebGL is missing, the page shows a plain HTML fallback. The door is reached in the room itself: click it, or walk close and press `E` once the prompt appears. The menu repeats which room the door leads to and is always one `Esc` away.
 
 **Content changes:** copy, captions, palettes, text colours, photo paths, and destinations belong in `rooms.ts`, not in the room geometry. Frame layout lives in the room components; shared layout and materials belong in `components/`. Each frame may carry an `image` path served from `public/`; it loads through Drei's cached texture loader inside its own `Suspense` boundary, and keeps showing its flat placeholder colour while loading or if the file is missing. The demo files currently sit under `public/images/room*/`; real photos can live under `public/assets/rooms/` instead, as long as the path in `rooms.ts` matches.
 
