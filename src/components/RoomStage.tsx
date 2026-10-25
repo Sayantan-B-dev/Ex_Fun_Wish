@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import type { RoomContent } from "@/content/rooms";
+import type { CakeControl } from "./Cake";
 import { Door } from "./Door";
 import { BACK_WALL_INNER_Z, RoomShell } from "./RoomShell";
 import { WallText } from "./WallText";
@@ -11,6 +12,8 @@ export type RoomViewProps = {
   onEnter: () => void;
   focused?: boolean;
   opening?: boolean;
+  /** Only the birthday room renders a cake, but the shared props stay uniform. */
+  cake?: CakeControl;
 };
 
 type RoomStageProps = RoomViewProps & {
@@ -29,8 +32,8 @@ export function RoomStage({
       <WallText
         text={room.title}
         position={[0, 3.86, BACK_WALL_INNER_Z + 0.02]}
-        size={[5.6, 0.72]}
-        fontSize={116}
+        size={[5.6, 0.8]}
+        fontSize={66}
         fontWeight={600}
         color={room.palette.text}
       />
@@ -48,11 +51,10 @@ export function RoomStage({
         text={room.intro}
         position={[-0.55, 3.12, BACK_WALL_INNER_Z + 0.02]}
         size={[4.2, 0.52]}
-        fontSize={38}
+        fontSize={24}
         fontWeight={400}
         color={room.palette.text}
         opacity={0.78}
-        fontFamily='"Trebuchet MS", "Segoe UI", sans-serif'
       />
 
       {children}

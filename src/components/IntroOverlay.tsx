@@ -20,11 +20,11 @@ export function IntroOverlay({ eyebrow, title, visible }: IntroOverlayProps) {
       }`}
     >
       <span className="h-px w-14 bg-[#c99b52]/70" />
-      <p className="text-[0.6rem] font-semibold uppercase tracking-[0.42em] text-[#c99b52]">
+      <p className="text-[0.75rem] font-semibold uppercase tracking-[0.42em] text-[#c99b52]">
         {eyebrow}
       </p>
-      <p className="font-serif text-4xl text-[#f6ebdd] sm:text-5xl">{title}</p>
-      <p className="text-[0.65rem] uppercase tracking-[0.3em] text-[#f6ebdd]/45">
+      <p className="font-display text-4xl text-[#f6ebdd] sm:text-5xl">{title}</p>
+      <p className="font-script text-lg text-[#f6ebdd]/50">
         Lighting the room
       </p>
     </div>

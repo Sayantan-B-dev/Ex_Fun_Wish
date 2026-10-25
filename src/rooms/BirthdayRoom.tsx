@@ -6,6 +6,7 @@ import type { Group } from "three";
 import type { RoomViewProps } from "@/components/RoomStage";
 import { RoomStage } from "@/components/RoomStage";
 import { PictureFrame } from "@/components/PictureFrame";
+import { Cake } from "@/components/Cake";
 import { BACK_WALL_INNER_Z } from "@/components/RoomShell";
 
 const FRAME_POSITIONS: [number, number, number][] = [
@@ -67,6 +68,7 @@ export function BirthdayRoom({
   onEnter,
   focused,
   opening,
+  cake,
 }: RoomViewProps) {
   return (
     <RoomStage
@@ -89,38 +91,13 @@ export function BirthdayRoom({
 
       <Balloons />
 
-      <group position={[-3.55, 0, -2.9]}>
-        <mesh position={[0, 0.42, 0]} castShadow receiveShadow>
-          <cylinderGeometry args={[0.3, 0.36, 0.84, 24]} />
-          <meshStandardMaterial
-            color={room.palette.trim}
-            roughness={0.5}
-            metalness={0.24}
-          />
-        </mesh>
-        <mesh position={[0, 0.9, 0]} castShadow>
-          <cylinderGeometry args={[0.42, 0.42, 0.22, 32]} />
-          <meshStandardMaterial color="#f6ebdd" roughness={0.82} />
-        </mesh>
-        <mesh position={[0, 1.015, 0]}>
-          <cylinderGeometry args={[0.36, 0.36, 0.02, 32]} />
-          <meshStandardMaterial color={room.palette.wallAccent} roughness={0.7} />
-        </mesh>
-        <mesh position={[0, 1.14, 0]}>
-          <cylinderGeometry args={[0.03, 0.03, 0.2, 12]} />
-          <meshStandardMaterial color="#f4e9d8" roughness={0.85} />
-        </mesh>
-        <mesh position={[0, 1.28, 0]}>
-          <sphereGeometry args={[0.05, 16, 16]} />
-          <meshBasicMaterial color="#ffd9a0" toneMapped={false} />
-        </mesh>
-        <pointLight
-          position={[0, 1.3, 0.1]}
-          color="#ffb46b"
-          intensity={1.4}
-          distance={2.4}
+      {cake ? (
+        <Cake
+          cake={cake}
+          trim={room.palette.trim}
+          accent={room.palette.wallAccent}
         />
-      </group>
+      ) : null}
     </RoomStage>
   );
 }

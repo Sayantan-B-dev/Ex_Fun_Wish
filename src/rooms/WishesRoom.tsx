@@ -2,6 +2,7 @@
 
 import { DoubleSide } from "three";
 import type { RoomViewProps } from "@/components/RoomStage";
+import { Candle } from "@/components/Candle";
 import { RoomStage } from "@/components/RoomStage";
 import { PictureFrame } from "@/components/PictureFrame";
 import { BACK_WALL_INNER_Z } from "@/components/RoomShell";
@@ -53,16 +54,14 @@ export function WishesRoom({
           />
         </mesh>
 
-        {CANDLE_OFFSETS.map((offset) => (
+        {CANDLE_OFFSETS.map((offset, index) => (
           <group key={offset} position={[offset, 0.93, 0]}>
-            <mesh position={[0, 0.11, 0]} castShadow>
-              <cylinderGeometry args={[0.05, 0.05, 0.22, 14]} />
-              <meshStandardMaterial color="#f4e9d8" roughness={0.85} />
-            </mesh>
-            <mesh position={[0, 0.25, 0]}>
-              <sphereGeometry args={[0.038, 14, 14]} />
-              <meshBasicMaterial color="#ffe6b8" toneMapped={false} />
-            </mesh>
+            <Candle
+              radius={0.05}
+              height={0.22}
+              flameScale={1.35}
+              phase={index * 2.3}
+            />
           </group>
         ))}
 
