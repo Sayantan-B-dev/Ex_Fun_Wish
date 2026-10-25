@@ -143,6 +143,7 @@ Use art direction first, effects second.
 - Use smaller text only for captions, names, dates, and brief messages that remain readable at the intended resolution.
 - Long wishes can be placed on a framed note, a focused panel, or an accessible overlay rather than squeezed onto a wall.
 - Use the same reusable picture-frame component so replacing a photo does not alter the geometry.
+- Keep the caption on the photo itself: a low scrim at the bottom edge that appears on hover once the visitor is close enough to read it, and on tap for touch screens.
 - Keep image crop/fit configurable. Use consistent frame ratios unless the photograph makes another ratio clearly better.
 - Show a tasteful placeholder while an image loads. A failed picture should not make the frame disappear.
 - Use descriptive filenames and alt text where the content is represented in HTML. Avoid adding invented personal details or generic filler messages.
@@ -153,7 +154,8 @@ Use art direction first, effects second.
 - Each room has one visible, obvious, clickable door.
 - The door's label must match the destination configured in the room data.
 - Make the interaction work with a pointer, touch, and keyboard. Include a visible hover/focus response.
-- Use one short fade or a small camera transition between rooms. It should feel intentional but not delay the visitor.
+- Let the door swing on its hinge as the visitor enters, then use one short fade for the room change. Skip the hinge animation under reduced motion.
+- Keep viewer preferences (look sensitivity, WASD speed) and the short room message in one options dialog. It opens on first load and on `Esc`, and its primary action dismisses it and starts mouse look directly.
 - Keep the next room title or destination visible enough to orient the visitor after the transition.
 - Do not make a long intro, animation, sound, or image load mandatory before users can continue.
 - Respect reduced-motion preferences by shortening or disabling non-essential movement.
@@ -203,3 +205,32 @@ Keep the HTML shell server-rendered by Next.js and the 3D layer client-only. A v
 - The 3D scene may hydrate a moment after the shell. Avoid large layout shifts when it appears.
 - Static deployment is the default assumption. Self-host fonts, textures, models, and environment maps under `public/` and keep their URLs compatible with `basePath`.
 - Page title and description belong in Next.js metadata. They should describe the experience in plain language, with no AI branding.
+
+## 16. Implementation architecture
+
+The first milestone is a single-route Next.js app. The page is server-rendered; the 3D room is a client-only layer with an HTML overlay for navigation, status, and fallbacks.
+
+```text
+src/app/page.tsx                  server component, hidden page heading, static shell
+  └─ src/scene/SceneRoot.tsx      "use client"; WebGL check, Canvas, active room
+       ├─ src/rooms/              GreatnessRoom / BirthdayRoom / WishesRoom
+       │    └─ RoomStage         shared title, intro, frame slot, and door
+       │         ├─ RoomShell     walls, floor, ceiling, trim, and lights
+       │         ├─ WallText      local canvas texture, no remote font
+       │         ├─ PictureFrame  photo loading, placeholder, hover captions
+       │         └─ Door          clickable 3D door, destination label, hinge swing
+       ├─ IntroOverlay            replaceable HTML intro, fades on first frame
+       ├─ OptionsDialog           Esc/start dialog: message, settings, Explore
+       └─ HTML overlay            header, progress, control hint, options, status
+
+src/content/rooms.ts              room data and navigation graph
+src/tests/rooms.test.ts           loop, label, and placeholder checks
+```
+
+**Data flow:** `content/rooms.ts` defines `greatness -> birthday -> wishes -> greatness` and each room's content. `SceneRoot` owns the active room. The door label is computed from the current room's `next` field, so the visible destination and the actual destination cannot drift. The 3D door and the HTML button call the same transition function.
+
+**Loading and failure:** the server renders the page shell. `SceneRoot` checks WebGL in the browser, then mounts the Canvas. If WebGL is missing, the page shows a plain HTML fallback. The door is reached in the room itself: click it, or walk close and press `E` once the prompt appears. The options dialog repeats which room the door leads to and is always one `Esc` away.
+
+**Content changes:** copy, captions, palettes, text colours, photo paths, and destinations belong in `rooms.ts`, not in the room geometry. Frame layout lives in the room components; shared layout and materials belong in `components/`. Each frame may carry an `image` path served from `public/`; it loads through Drei's cached texture loader inside its own `Suspense` boundary, and keeps showing its flat placeholder colour while loading or if the file is missing. The demo files currently sit under `public/images/room*/`; real photos can live under `public/assets/rooms/` instead, as long as the path in `rooms.ts` matches.
+
+**Checks:** `npm run test` covers the navigation loop, door labels, and photo paths; `npm run lint` and `npm run build` cover types, the client/server boundary, and static prerendering.

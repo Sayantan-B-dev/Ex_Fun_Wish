@@ -41,6 +41,19 @@ Think like two experienced developers reviewing each other’s work: question un
 - If the site is deployed as static files, use `output: 'export'` in `next.config.ts` and keep images and asset URLs compatible with that choice.
 - Render the active room, with only the minimum extra preloading needed to make the next room feel immediate.
 
+### Current implementation map
+
+- `src/app/page.tsx` is the server entry. It renders the client-only scene and the page heading.
+- `src/scene/SceneRoot.tsx` owns the WebGL check, the single `Canvas`, active-room state, the door-open plus fade transition, the options dialog state, the in-world door prompt, next-room photo preload, and the fallbacks.
+- `src/components/OptionsDialog.tsx` is the Esc/start dialog: room message, look sensitivity, move speed, recentre and Explore.
+- `src/components/IntroOverlay.tsx` is the replaceable HTML intro shown until the first frame is drawable.
+- `src/content/rooms.ts` is the single source of truth for room order, titles, copy, palettes, text colours, frame captions with photo paths, and next-room links.
+- `src/components/PictureFrame.tsx` shows the caption on the photo itself once the visitor is close and hovers or taps it.
+- `src/rooms/` contains the three room compositions.
+- `src/components/` contains the shared room shell, stage, door, picture frame, and wall text primitives.
+- `src/tests/rooms.test.ts` checks the navigation loop, door labels, placeholder captions, wall-text colours, and that every configured photo exists under `public/`.
+- The architecture diagram and data flow are documented in `DESIGN.md` §16.
+
 ## 4. Progressive loading and graceful failure
 
 The priority is to show the first useful content quickly while later assets load quietly.
@@ -109,7 +122,7 @@ Specific rules:
 
 Run a small, relevant test for each feature group. The minimum expectations are:
 
-- Navigation/configuration: unit test all three links and check that each destination exists.
+- Navigation/configuration: run `npm run test` to unit test all three links and check that each destination exists.
 - Door transition: manual smoke test the full loop, including returning to the first room.
 - Content changes: verify asset paths and titles, and test one missing-image path.
 - Visual/loading changes: check that the scene appears before optional assets finish loading and that the console is clean.

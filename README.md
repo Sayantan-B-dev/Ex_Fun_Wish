@@ -2,7 +2,7 @@
 
 A small, browser-based 3D birthday experience with three connected rooms. The mood is a stylized anime-inspired interior with believable materials, warm lighting, and selective reflections. The project is intentionally frontend-only and should stay easy to edit.
 
-The repository is scaffolded with Next.js 16 (App Router, TypeScript, Tailwind CSS). The 3D packages are not installed yet; see [SKILLS.md](./SKILLS.md) when the blockout starts.
+The repository is scaffolded with Next.js 16 (App Router, TypeScript, Tailwind CSS) plus Three.js, React Three Fiber, Drei, and Vitest; see [SKILLS.md](./SKILLS.md) for the package roles.
 
 ## The experience
 
@@ -82,6 +82,7 @@ src/
     WishesRoom.tsx
   components/
     RoomShell.tsx
+    RoomStage.tsx
     Door.tsx
     PictureFrame.tsx
     WallText.tsx
@@ -149,11 +150,12 @@ The app is already scaffolded with Next.js. Install dependencies, then start the
 ```bash
 npm install
 npm run dev
+npm run test
 npm run lint
 npm run build
 ```
 
-The dev server runs at `http://localhost:3000`. Once Vitest is added, use `npm run test` for a one-off test run. The actual `package.json` scripts are the source of truth. If the repository uses different scripts, run those instead of adding duplicate commands.
+The dev server runs at `http://localhost:3000`. The actual `package.json` scripts are the source of truth. If the repository uses different scripts, run those instead of adding duplicate commands.
 
 ## Testing checklist
 
