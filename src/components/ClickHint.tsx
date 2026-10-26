@@ -1,5 +1,7 @@
 "use client";
 
+import { CONTENT } from "@/content/config";
+
 type ClickHintProps = {
   label?: string;
 };
@@ -33,7 +35,7 @@ export function MouseIcon({ className = "h-[19px] w-[13px]" }: { className?: str
  * room, which is the only way back once the pointer has been released.
  */
 export function ClickHint({
-  label = "Click outside to continue",
+  label = CONTENT.ui.clickHint.default,
 }: ClickHintProps) {
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-5 flex justify-center px-4">

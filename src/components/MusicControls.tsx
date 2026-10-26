@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { CONTENT } from "@/content/config";
 
 type MusicControlsProps = {
   title: string;
@@ -101,7 +102,7 @@ export function MusicControls({
   return (
     <div className="mx-auto flex w-full max-w-md flex-col items-center gap-2 text-center">
       <p className="text-[0.7rem] font-semibold uppercase tracking-[0.3em] text-[#c99b52]">
-        Root music
+        {CONTENT.ui.music.title}
       </p>
 
       <div className="flex items-center justify-center gap-2">
@@ -109,7 +110,7 @@ export function MusicControls({
           type="button"
           onClick={onPrevious}
           className={buttonClass}
-          aria-label="Previous music track"
+          aria-label={CONTENT.ui.music.previous}
         >
           <PreviousIcon />
         </button>
@@ -117,7 +118,9 @@ export function MusicControls({
           type="button"
           onClick={onTogglePlay}
           className={buttonClass}
-          aria-label={playing ? "Pause music" : "Play music"}
+          aria-label={
+            playing ? CONTENT.ui.music.pause : CONTENT.ui.music.play
+          }
         >
           {playing ? <PauseIcon /> : <PlayIcon />}
         </button>
@@ -125,7 +128,7 @@ export function MusicControls({
           type="button"
           onClick={onNext}
           className={buttonClass}
-          aria-label="Next music track"
+          aria-label={CONTENT.ui.music.next}
         >
           <NextIcon />
         </button>
@@ -133,7 +136,9 @@ export function MusicControls({
           type="button"
           onClick={onToggleMute}
           className={buttonClass}
-          aria-label={muted ? "Unmute music" : "Mute music"}
+          aria-label={
+            muted ? CONTENT.ui.music.unmute : CONTENT.ui.music.mute
+          }
           aria-pressed={muted}
         >
           <SpeakerIcon muted={muted} />
@@ -156,14 +161,14 @@ export function MusicControls({
           step={1}
           value={Math.min(currentTime, Math.max(1, duration))}
           onChange={(event) => onSeek(Number(event.target.value))}
-          aria-label="Playback position"
+          aria-label={CONTENT.ui.music.playback}
           className="h-5 min-w-0 flex-1 accent-[#c99b52]"
         />
         <span className="w-8 text-left">{clock(duration)}</span>
       </div>
 
       <label className="flex w-full items-center gap-2 text-[0.65rem] uppercase tracking-[0.16em] text-[#f6ebdd]/45">
-        <span className="w-14 text-left">Volume</span>
+        <span className="w-14 text-left">{CONTENT.ui.music.volume}</span>
         <input
           type="range"
           min={0}
@@ -171,7 +176,7 @@ export function MusicControls({
           step={0.01}
           value={volume}
           onChange={(event) => onVolumeChange(Number(event.target.value))}
-          aria-label="Music volume"
+          aria-label={CONTENT.ui.music.volumeAria}
           className="h-5 min-w-0 flex-1 accent-[#c99b52]"
         />
         <span className="w-8 text-right font-mono text-[0.68rem] tracking-normal text-[#f6ebdd]/60">

@@ -1,5 +1,7 @@
 "use client";
 
+import { CONTENT } from "@/content/config";
+
 type IntroOverlayProps = {
   eyebrow: string;
   title: string;
@@ -39,12 +41,14 @@ export function IntroOverlay({
         {eyebrow}
       </p>
       <p className="font-display text-4xl text-[#f6ebdd] sm:text-5xl">{title}</p>
-      <p className="font-script text-lg text-[#f6ebdd]/50">Loading all rooms</p>
+      <p className="font-script text-lg text-[#f6ebdd]/50">
+        {CONTENT.ui.intro.title}
+      </p>
 
       <div
         className="mt-2 w-full max-w-sm"
         role="progressbar"
-        aria-label="Loading all rooms"
+        aria-label={CONTENT.ui.intro.ariaLabel}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={rounded}
@@ -58,13 +62,14 @@ export function IntroOverlay({
 
         <div className="mt-2 flex items-center justify-between gap-4 text-[0.7rem] uppercase tracking-[0.18em] text-[#f6ebdd]/50">
           <span>{rounded}%</span>
-          <span>
-            {completed} / {total} assets
-          </span>
+          <span>{CONTENT.ui.intro.assets(completed, total)}</span>
         </div>
 
         <p className="mt-1 h-4 truncate text-xs text-[#f6ebdd]/40">
-          {current || (rounded >= 100 ? "Starting the room" : "Preparing")}
+          {current ||
+            (rounded >= 100
+              ? CONTENT.ui.intro.starting
+              : CONTENT.ui.intro.preparing)}
         </p>
       </div>
     </div>

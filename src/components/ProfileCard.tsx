@@ -12,8 +12,8 @@ import {
 } from "react";
 import { Box3, MathUtils, Vector3, type Group } from "three";
 import { getMergedModel } from "@/scene/assets";
+import { CONTENT } from "@/content/config";
 import { MODELS } from "@/content/models";
-import { PROFILE } from "@/content/profile";
 import type { CameraLook } from "@/scene/PlayerControls";
 
 const PLAYER_MODEL = MODELS.player;
@@ -58,6 +58,10 @@ function AvatarModel({
 
   // The merged template is shared, so both previews reuse its geometry.
   const model = useMemo(() => getMergedModel(PLAYER_MODEL), []);
+
+  // HMR re-evaluates assets.ts mid-scene, so the cache can be empty. The
+  // boundary below turns that into the placeholder gem instead of a crash.
+  if (!model) return null;
 
   useEffect(() => {
     reduceMotion.current = window.matchMedia(
@@ -194,27 +198,29 @@ type ProfileFactsProps = {
 };
 
 export function ProfileFacts({ cakesEaten, className = "" }: ProfileFactsProps) {
+  const labels = CONTENT.ui.profileFacts;
+
   return (
     <dl className={`space-y-1 ${className}`}>
       <div className="flex items-baseline justify-between gap-2">
         <dt className="text-[0.75rem] uppercase tracking-[0.18em] text-[#f6ebdd]/40">
-          Name
+          {labels.name}
         </dt>
         <dd className="truncate font-script text-lg leading-4 text-[#f6ebdd]">
-          {PROFILE.name}
+          {CONTENT.profile.name}
         </dd>
       </div>
       <div className="flex items-baseline justify-between gap-2">
         <dt className="text-[0.75rem] uppercase tracking-[0.18em] text-[#f6ebdd]/40">
-          Date of birth
+          {labels.dateOfBirth}
         </dt>
         <dd className="truncate font-mono text-sm text-[#f6ebdd]">
-          {PROFILE.dateOfBirth}
+          {CONTENT.profile.dateOfBirth}
         </dd>
       </div>
       <div className="flex items-baseline justify-between gap-2">
         <dt className="text-[0.75rem] uppercase tracking-[0.18em] text-[#f6ebdd]/40">
-          Cakes eaten
+          {labels.cakesEaten}
         </dt>
         <dd className="font-mono text-base font-semibold text-[#c99b52]">
           {cakesEaten}
@@ -256,10 +262,14 @@ export function ProfileCard({
         className="glass-chip pointer-events-auto inline-flex min-h-11 items-center gap-1.5 rounded-md px-2.5 py-2 text-[0.85rem] font-medium uppercase tracking-[0.14em] text-[#f6ebdd]/75 transition hover:border-[#c99b52] hover:text-[#f6ebdd] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f6ebdd] sm:px-3"
       >
         <kbd className="hidden rounded border border-[#f6ebdd]/25 bg-[#f6ebdd]/10 px-1 py-0.5 font-sans text-[0.75rem] sm:inline">
-          Esc
+          {CONTENT.ui.menu.controlList.menuKeys}
         </kbd>
-        <span className="sm:hidden">Menu</span>
-        <span className="hidden sm:inline">for menu</span>
+        <span className="sm:hidden">
+          {CONTENT.ui.profileFacts.menuMobile}
+        </span>
+        <span className="hidden sm:inline">
+          {CONTENT.ui.profileFacts.menuDesktop}
+        </span>
       </button>
     </div>
   );

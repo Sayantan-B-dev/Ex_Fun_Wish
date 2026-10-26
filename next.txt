@@ -1,0 +1,3 @@
+create a content config file in G:\code\Web techs\portfolio\kg\src\content ..... then ... put all the things like Name, DOB, room 1 title, room 1 message, same for room 2 and room 3 that are on wall and on the menu... all the sticky notes with their respected room name.. and the contents that should be dynamic for easy changing.. make them all import from config so that the changes of content is so damn easy update  this thing in agents.md too.. 
+
+manke all those text content dynamically used..even the title and everything ..every content goes through that config make it a rule for the entire project

@@ -264,9 +264,10 @@ async function runPreload(musicUrls: readonly string[]) {
 }
 
 /** Throws when the file failed; the model/frame boundary turns that into a gap. */
+/** Null while the cache is empty (HMR re-evaluates this module mid-scene). */
 export function getModelScene(url: string) {
   const scene = modelCache.get(url);
-  if (!scene) throw new Error(`Model not loaded: ${url}`);
+  if (!scene) return null;
   return scene;
 }
 
@@ -274,9 +275,10 @@ export function getModelAnimations(url: string) {
   return animationCache.get(url) ?? [];
 }
 
+/** Null while the cache is empty (HMR re-evaluates this module mid-scene). */
 export function getImageTexture(url: string) {
   const texture = imageCache.get(url);
-  if (!texture) throw new Error(`Image not loaded: ${url}`);
+  if (!texture) return null;
   return texture;
 }
 
@@ -363,11 +365,14 @@ function prepareKey(url: string, options: PrepareOptions) {
  * of the data instead of four or eight.
  */
 export function getPreparedModel(url: string, options: PrepareOptions) {
+  const scene = getModelScene(url);
+  if (!scene) return null;
+
   const key = prepareKey(url, options);
   let template = preparedCache.get(key);
 
   if (!template) {
-    template = prepareModel(getModelScene(url), options);
+    template = prepareModel(scene, options);
     preparedCache.set(key, template);
   }
 
@@ -376,10 +381,13 @@ export function getPreparedModel(url: string, options: PrepareOptions) {
 
 /** The avatar's many meshes are merged once and cloned into each preview. */
 export function getMergedModel(url: string) {
+  const scene = getModelScene(url);
+  if (!scene) return null;
+
   let template = mergedCache.get(url);
 
   if (!template) {
-    template = getModelScene(url).clone(true);
+    template = scene.clone(true);
     template.updateMatrixWorld(true);
     mergeModelByMaterial(template);
     mergedCache.set(url, template);

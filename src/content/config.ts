@@ -1,0 +1,276 @@
+export const PROFILE = {
+  name: "payel Ghorami",
+  dateOfBirth: "18/08/2005",
+} as const;
+
+const ROOMS_COPY = {
+  greatness: {
+    eyebrow: "Room one",
+    title: "Aura overloaded!",
+    intro: "Looks like I was able to trap a soul eating goddess for few moments!",
+    doorLead: "Continue",
+    frames: [
+      {
+        id: "greatness-01",
+        caption: "Hehe! You got trapped here in this multiverse!!!",
+        tone: "#d8c4a4",
+        image: "/images/room1/demo_1_room_1.jpg",
+      },
+      {
+        id: "greatness-02",
+        caption: "I know you will break through with your mighty power but it's still worth it.",
+        tone: "#9fae9d",
+        image: "/images/room1/demo_2_room_1.jpg",
+      },
+      {
+        id: "greatness-03",
+        caption: "Feel free to move around! I've tried my best to make this temporary cage fun for a few seconds.",
+        tone: "#c5a8a0",
+        image: "/images/room1/demo_3_room_1.jpg",
+      },
+    ],
+    notes: [
+      {
+        id: "greatness-note-1",
+        label: "For my homegirl",
+        message:
+          "Thanks for the gossip! No fr, it's been exactly 2 months of nonstop yapping about absolutely nothing and everything. And the roasts! Oh boy! Yeah, I definitely earned those lol. Alright, let's meet in the next room, I guess.",
+      },
+    ],
+  },
+  birthday: {
+    eyebrow: "Room two",
+    title: "Birthday Girl!!!!!",
+    intro: "HAPPY FREAKING BIRTHDAY TO YOU!!!! MAY THE BEST THINGS KEEP HAPPENING TO YOU!!!!",
+    doorLead: "Enter",
+    frames: [
+      {
+        id: "birthday-01",
+        caption: "28=2+8=10=1+0=1, well even the day itself has too much aura.",
+        tone: "#f3d1b8",
+        image: "/images/room2/demo_1_room_2.jpg",
+      },
+      {
+        id: "birthday-02",
+        caption: "Eat that damn cake already, before it ends up in my stomach.",
+        tone: "#e7b2a5",
+        image: "/images/room2/demo_2_room_2.jpg",
+      },
+    ],
+    notes: [],
+  },
+  wishes: {
+    eyebrow: "Room three",
+    title: "Here we meet again!!",
+    intro: "A few notes from my side.",
+    doorLead: "Begin",
+    frames: [
+      {
+        id: "wishes-01",
+        caption: "Wishing you many happy returns of the day! MORE THAN 1000 yeaars! Become an high elf lol.",
+        tone: "#e7dcf2",
+        image: "/images/room3/demo_1_room_3.jpg",
+      },
+      {
+        id: "wishes-02",
+        caption: "Keep being awesome! Btw, aura loan me mil sakta hai? Interest rate kitna hai? Aise business loss mein hi jaana hai mera, btw.",
+        tone: "#d5c7e3",
+        image: "/images/room3/demo_2_room_3.jpg",
+      },
+      {
+        id: "wishes-03",
+        caption: "Anyway, I'm so glad and honored to have successfully wasted some of your time reading my 'God knows what' ahh texts.",
+        tone: "#f0e6d4",
+        image: "/images/room3/demo_3_room_3.jpg",
+      },
+    ],
+    notes: [
+      {
+        id: "wishes-note-1",
+        label: "You're dope af fr!",
+        message:
+          "I hope you overcome any kind of pain with ease. Matter of fact, I hope you don't have to face any of it at all. But, as we know, life gets shitty sometimes. Still, you'll be fine, I believe it. I hope you heal from the things you don't want to remember. Your name symbolizes one of nature’s most beautiful creations, well you carry that aura with you anyway! (But please don't shout 'kuoo… kuoo…' right now. lol, I can already hear 'mere kimchi kore debo'.)",
+      },
+      {
+        id: "wishes-note-2",
+        label: "Facts tho",
+        message:
+          "Jokes apart! You really inspire me a lot, ngl. Yeah, sometimes you seem scary, but that's the best part about you because you don't sugarcoat things. And that's one of the many reasons why talking to you feels so light.",
+      },
+      {
+        id: "wishes-note-3",
+        label: "See ya!",
+        message:
+          "Well, wishing you an extreamly great health for the year ahead and next and next! I never run out of yapping and i will be very happy to discuss those meaningless random sentences with you! Again, happy birthday!",
+      },
+    ],
+  },
+} as const;
+
+const SITE_ICONS: import("next").Metadata["icons"] = {
+  icon: [
+    { url: "/favicon.ico", sizes: "any" },
+    { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
+    { url: "/favicon-16x16.png", sizes: "16x16", type: "image/png" },
+  ],
+  apple: "/apple-touch-icon.png",
+};
+
+const SITE = {
+  name: ROOMS_COPY.greatness.title,
+  title: `${PROFILE.name} - ${ROOMS_COPY.greatness.title}`,
+  heading: `${PROFILE.name}'s ${ROOMS_COPY.greatness.title}`,
+  description: `A small 3D birthday experience for ${PROFILE.name}, with three connected rooms.`,
+  themeColor: "#c99b52",
+  backgroundColor: "#10101a",
+  manifestIcons: [
+    {
+      src: "/android-chrome-192x192.png",
+      sizes: "192x192",
+      type: "image/png",
+    },
+    {
+      src: "/android-chrome-512x512.png",
+      sizes: "512x512",
+      type: "image/png",
+    },
+  ],
+  icons: SITE_ICONS,
+} as const;
+
+const UI = {
+  shell: {
+    firstPaint: "Lighting the room",
+  },
+  intro: {
+    title: "Loading all rooms",
+    ariaLabel: "Loading all rooms",
+    assets: (completed: number, total: number) =>
+      `${completed} / ${total} assets`,
+    starting: "Starting the room",
+    preparing: "Preparing",
+  },
+  pause: {
+    ariaLabel: "Paused",
+    eyebrow: "Paused",
+    title: "Click to interact",
+    body: "Walking and looking wait while the pointer is free.",
+    resume: "Resume",
+    menu: "Menu",
+  },
+  clickHint: {
+    default: "Click outside to continue",
+  },
+  menu: {
+    profile: "Profile",
+    settings: "Settings",
+    controls: "Controls",
+    dragAvatar: "Drag to turn the model",
+    lookSensitivity: "Look sensitivity",
+    wasdSpeed: "WASD speed",
+    fieldOfView: "Field of view",
+    quality: "Quality",
+    qualityLevels: {
+      low: "Low",
+      balanced: "Balanced",
+      high: "High",
+    },
+    recentre: "Recentre view",
+    reset: "Reset",
+    controlList: {
+      walkKeys: "WASD",
+      walk: "walk",
+      runKeys: "Shift",
+      run: "run",
+      jumpKeys: "Space",
+      jump: "jump",
+      lookKeys: "Mouse",
+      look: "look around",
+      lookCoarse: "drag instead",
+      lookFine: "click the room to grab it",
+      enterKeys: "E",
+      enter: "enter the door",
+      interactKeys: "Click",
+      interact: "pet cats, pop balloons and eat the cake",
+      noteKeys: "Click",
+      note: "a note to read it",
+      menuKeys: "Esc",
+      menu: "menu",
+    },
+    tapOutside: "Tap outside this panel to resume",
+    clickOutside: "Click outside to resume",
+    closeWithEsc: "to close",
+  },
+  hud: {
+    greeting: "For my homegirl",
+    roomProgressAria: "Room progress",
+    roomOf: (index: number, total: number) => `Room ${index} of ${total}`,
+    balloonsPopped: "Balloons popped",
+    movementCoarse: "Drag to look around · Tap the door to continue",
+    movementFine: "WASD walk · Space jumps · E enters · Esc menu",
+    doorPress: "Press",
+    doorToEnter: "to enter",
+  },
+  prompts: {
+    petCoarse: "Tap to pet",
+    petFine: "Click the cat to pet",
+    note: "Click to read the note",
+    balloonCoarse: "Tap to pop",
+    balloonFine: "Click to pop",
+    cakeReady: "Click to eat the cake",
+    cakeEating: "Picking it up...",
+    cakeEmpty: "Click to summon a new cake",
+  },
+  music: {
+    title: "Root music",
+    previous: "Previous music track",
+    pause: "Pause music",
+    play: "Play music",
+    next: "Next music track",
+    mute: "Mute music",
+    unmute: "Unmute music",
+    playback: "Playback position",
+    volume: "Volume",
+    volumeAria: "Music volume",
+  },
+  stats: {
+    title: "Performance",
+    labels: {
+      fps: "FPS",
+      frameMs: "Frame ms",
+      jitter: "Jitter ms",
+      draws: "Draws",
+      triangles: "Tris",
+      textures: "Tex",
+      geometries: "Geo",
+      heapMb: "Heap MB",
+      heapPercent: "Heap %",
+      nodes: "Nodes",
+      tasks: "Tasks",
+      ping: "Ping",
+    },
+    unavailable: "n/a",
+    local: "local",
+  },
+  profileFacts: {
+    name: "Name",
+    dateOfBirth: "Date of birth",
+    cakesEaten: "Cakes eaten",
+    menuMobile: "Menu",
+    menuDesktop: "for menu",
+  },
+  noteCard: {
+    close: "Close note",
+  },
+  fallback: {
+    title: "WebGL is unavailable",
+    body: "This experience needs WebGL. Enable hardware acceleration or try a current browser, then reload the page.",
+  },
+} as const;
+
+export const CONTENT = {
+  profile: PROFILE,
+  site: SITE,
+  rooms: ROOMS_COPY,
+  ui: UI,
+} as const;

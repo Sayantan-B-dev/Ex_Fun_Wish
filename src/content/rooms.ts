@@ -1,4 +1,5 @@
 import type { SpaceId } from "./models";
+import { CONTENT } from "./config";
 
 export type RoomId = "greatness" | "birthday" | "wishes";
 
@@ -73,12 +74,9 @@ export const ROOM_ORDER: readonly RoomId[] = [
 export const ROOMS: Record<RoomId, RoomContent> = {
   greatness: {
     id: "greatness",
-    eyebrow: "Room one",
-    title: "Homegirl HQ",
-    intro: "Gossip, goofing around, and a healthy amount of roasting.",
+    ...CONTENT.rooms.greatness,
     next: "birthday",
-    doorLead: "Continue to",
-    arrivalTitle: "Homegirl HQ",
+    arrivalTitle: CONTENT.rooms.greatness.title,
     palette: {
       wall: "#efe2cf",
       wallAccent: "#c9a37a",
@@ -96,43 +94,12 @@ export const ROOMS: Record<RoomId, RoomContent> = {
       sill: 0.95,
     },
     space: "space1",
-    frames: [
-      {
-        id: "greatness-01",
-        caption: "Placeholder portrait one",
-        tone: "#d8c4a4",
-        image: "/images/room1/demo_1_room_1.jpg",
-      },
-      {
-        id: "greatness-02",
-        caption: "Placeholder portrait two",
-        tone: "#9fae9d",
-        image: "/images/room1/demo_2_room_1.jpg",
-      },
-      {
-        id: "greatness-03",
-        caption: "Placeholder memory",
-        tone: "#c5a8a0",
-        image: "/images/room1/demo_3_room_1.jpg",
-      },
-    ],
-    notes: [
-      {
-        id: "greatness-note-1",
-        label: "For my homegirl",
-        message:
-          "Thanks for the gossip, the goofing around, and the roasts I definitely earned. Click this note on the table to read it.",
-      },
-    ],
   },
   birthday: {
     id: "birthday",
-    eyebrow: "Room two",
-    title: "Birthday Girl",
-    intro: "Another year of gossip, goofing around, and roasting each other.",
+    ...CONTENT.rooms.birthday,
     next: "wishes",
-    doorLead: "Enter",
-    arrivalTitle: "Birthday Girl",
+    arrivalTitle: CONTENT.rooms.birthday.title,
     palette: {
       wall: "#f7d9cd",
       wallAccent: "#e39a94",
@@ -150,30 +117,12 @@ export const ROOMS: Record<RoomId, RoomContent> = {
       sill: 0.95,
     },
     space: "space2",
-    frames: [
-      {
-        id: "birthday-01",
-        caption: "Placeholder birthday photo one",
-        tone: "#f3d1b8",
-        image: "/images/room2/demo_1_room_2.jpg",
-      },
-      {
-        id: "birthday-02",
-        caption: "Placeholder birthday photo two",
-        tone: "#e7b2a5",
-        image: "/images/room2/demo_2_room_2.jpg",
-      },
-    ],
-    notes: [],
   },
   wishes: {
     id: "wishes",
-    eyebrow: "Room three",
-    title: "Make a Wish",
-    intro: "A few notes for the year ahead, from your homeboy.",
+    ...CONTENT.rooms.wishes,
     next: "greatness",
-    doorLead: "Begin",
-    arrivalTitle: "Make a Wish",
+    arrivalTitle: CONTENT.rooms.wishes.title,
     palette: {
       wall: "#e6dff2",
       wallAccent: "#a99ac9",
@@ -191,46 +140,6 @@ export const ROOMS: Record<RoomId, RoomContent> = {
       sill: 0.95,
     },
     space: "space3",
-    frames: [
-      {
-        id: "wishes-01",
-        caption: "Placeholder wish note one",
-        tone: "#e7dcf2",
-        image: "/images/room3/demo_1_room_3.jpg",
-      },
-      {
-        id: "wishes-02",
-        caption: "Placeholder wish note two",
-        tone: "#d5c7e3",
-        image: "/images/room3/demo_2_room_3.jpg",
-      },
-      {
-        id: "wishes-03",
-        caption: "Placeholder wish note three",
-        tone: "#f0e6d4",
-        image: "/images/room3/demo_3_room_3.jpg",
-      },
-    ],
-    notes: [
-      {
-        id: "wishes-note-1",
-        label: "One wish",
-        message:
-          "More good days, more inside jokes, and a lot less nonsense. Click this note to open it.",
-      },
-      {
-        id: "wishes-note-2",
-        label: "A birthday note",
-        message:
-          "Happy birthday. I hope this year is kind to you and that we keep finding things to laugh about.",
-      },
-      {
-        id: "wishes-note-3",
-        label: "Next year's wish",
-        message:
-          "Same deal next year: gossip, goofing around, and you roasting me for no reason.",
-      },
-    ],
   },
 };
 
@@ -244,5 +153,5 @@ export function getNextRoom(id: RoomId): RoomContent {
 
 export function getDoorLabel(id: RoomId): string {
   const room = ROOMS[id];
-  return `${room.doorLead} ${ROOMS[room.next].arrivalTitle}`;
+  return `${room.doorLead}`;
 }

@@ -98,10 +98,14 @@ function LoadedModel({
     ],
   );
 
+  // HMR re-evaluates assets.ts mid-scene, so the cache can be empty. A missing
+  // model is one prop: the boundary swallows it and the room keeps rendering.
+  if (!model) return null;
+
   const animations = useMemo(() => getModelAnimations(url), [url]);
 
   const outlineShells = useMemo(() => {
-    if (!outline) return null;
+    if (!outline || !model) return null;
 
     const group = new Group();
     const materials: MeshBasicMaterial[] = [];
@@ -134,7 +138,7 @@ function LoadedModel({
   }, [model, outline]);
 
   useEffect(() => {
-    if (!animate || animations.length === 0) return;
+    if (!model || !animate || animations.length === 0) return;
 
     const mixer = new AnimationMixer(model);
     for (const clip of animations) {

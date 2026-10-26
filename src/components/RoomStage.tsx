@@ -61,7 +61,7 @@ export function RoomStage({
       />
 
       <mesh position={[TEXT_X - 1.7, 3.19, BACK_WALL_INNER_Z + 0.015]}>
-        <planeGeometry args={[2.4, 0.025]} />
+        {/* <planeGeometry args={[2.4, 0.025]} /> */}
         <meshBasicMaterial
           color={room.palette.wallAccent}
           transparent

@@ -2,6 +2,7 @@
 
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useState } from "react";
+import { CONTENT } from "@/content/config";
 import {
   consumeFrameStats,
   frameStats,
@@ -102,34 +103,49 @@ export function StatsMonitor() {
   }, []);
 
   const slow = sample.fps > 0 && sample.fps < 45;
+  const copy = CONTENT.ui.stats;
 
   return (
     <div className="w-56 rounded-md border border-[#f6ebdd]/15 bg-[#0b0b12]/70 px-3 py-2 text-[0.62rem] leading-4 text-[#f6ebdd]/70 backdrop-blur-sm">
       <p className="text-[0.58rem] font-semibold uppercase tracking-[0.24em] text-[#c99b52]">
-        Performance
+        {copy.title}
       </p>
 
       <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-2">
-        <Row label="FPS" value={sample.fps.toFixed(0)} alert={slow} />
-        <Row label="Frame ms" value={sample.frameMs.toFixed(1)} alert={slow} />
-        <Row label="Jitter ms" value={sample.jitter.toFixed(1)} />
-        <Row label="Draws" value={String(renderMetrics.calls)} />
-        <Row label="Tris" value={formatCount(renderMetrics.triangles)} />
-        <Row label="Tex" value={String(renderMetrics.textures)} />
-        <Row label="Geo" value={String(renderMetrics.geometries)} />
+        <Row label={copy.labels.fps} value={sample.fps.toFixed(0)} alert={slow} />
         <Row
-          label="Heap MB"
-          value={sample.heapMb > 0 ? sample.heapMb.toFixed(0) : "n/a"}
+          label={copy.labels.frameMs}
+          value={sample.frameMs.toFixed(1)}
+          alert={slow}
+        />
+        <Row label={copy.labels.jitter} value={sample.jitter.toFixed(1)} />
+        <Row label={copy.labels.draws} value={String(renderMetrics.calls)} />
+        <Row
+          label={copy.labels.triangles}
+          value={formatCount(renderMetrics.triangles)}
+        />
+        <Row label={copy.labels.textures} value={String(renderMetrics.textures)} />
+        <Row
+          label={copy.labels.geometries}
+          value={String(renderMetrics.geometries)}
         />
         <Row
-          label="Heap %"
-          value={sample.heapPercent > 0 ? `${sample.heapPercent.toFixed(0)}%` : "n/a"}
+          label={copy.labels.heapMb}
+          value={sample.heapMb > 0 ? sample.heapMb.toFixed(0) : copy.unavailable}
         />
-        <Row label="Nodes" value={String(sample.nodes)} />
-        <Row label="Tasks" value={String(sample.longTasks)} />
         <Row
-          label="Ping"
-          value={sample.rtt === null ? "local" : `${sample.rtt} ms`}
+          label={copy.labels.heapPercent}
+          value={
+            sample.heapPercent > 0
+              ? `${sample.heapPercent.toFixed(0)}%`
+              : copy.unavailable
+          }
+        />
+        <Row label={copy.labels.nodes} value={String(sample.nodes)} />
+        <Row label={copy.labels.tasks} value={String(sample.longTasks)} />
+        <Row
+          label={copy.labels.ping}
+          value={sample.rtt === null ? copy.local : `${sample.rtt} ms`}
         />
       </dl>
     </div>

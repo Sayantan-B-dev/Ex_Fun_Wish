@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
+import { CONTENT } from "@/content/config";
 import type { RoomContent } from "@/content/rooms";
 import type { CameraLook } from "@/scene/PlayerControls";
 import type { QualityLevel } from "@/scene/SceneRoot";
@@ -130,6 +131,8 @@ export function OptionsDialog({
 
   if (!open) return null;
 
+  const controls = CONTENT.ui.menu.controlList;
+
   return (
     <div
       className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-[#0b0b12]/40 p-4 backdrop-blur-md"
@@ -162,7 +165,7 @@ export function OptionsDialog({
               id="options-profile"
               className="text-[0.75rem] font-semibold uppercase tracking-[0.28em] text-[#c99b52]"
             >
-              Profile
+              {CONTENT.ui.menu.profile}
             </h3>
 
             <div className="mt-3 flex flex-col items-center gap-3">
@@ -170,7 +173,7 @@ export function OptionsDialog({
                 <ProfileAvatar lookRef={cameraLookRef} interactive />
               </div>
               <p className="text-[0.75rem] uppercase tracking-[0.16em] text-[#f6ebdd]/35">
-                Drag to turn the model
+                {CONTENT.ui.menu.dragAvatar}
               </p>
               <ProfileFacts
                 cakesEaten={cakesEaten}
@@ -184,12 +187,12 @@ export function OptionsDialog({
               id="options-settings"
               className="text-[0.75rem] font-semibold uppercase tracking-[0.28em] text-[#c99b52]"
             >
-              Settings
+              {CONTENT.ui.menu.settings}
             </h3>
 
             <div className="mt-3 space-y-4">
               <SliderRow
-                label="Look sensitivity"
+                label={CONTENT.ui.menu.lookSensitivity}
                 value={sensitivity}
                 display={`${sensitivity.toFixed(2)}×`}
                 min={0.25}
@@ -198,7 +201,7 @@ export function OptionsDialog({
                 onChange={onSensitivityChange}
               />
               <SliderRow
-                label="WASD speed"
+                label={CONTENT.ui.menu.wasdSpeed}
                 value={moveSpeed}
                 display={`${moveSpeed.toFixed(1)} m/s`}
                 min={1.2}
@@ -207,7 +210,7 @@ export function OptionsDialog({
                 onChange={onMoveSpeedChange}
               />
               <SliderRow
-                label="Field of view"
+                label={CONTENT.ui.menu.fieldOfView}
                 value={fov}
                 display={`${fov}°`}
                 min={40}
@@ -217,10 +220,12 @@ export function OptionsDialog({
               />
 
               <div className="text-xs">
-                <span className="text-[#f6ebdd]/80">Quality</span>
+                <span className="text-[#f6ebdd]/80">
+                  {CONTENT.ui.menu.quality}
+                </span>
                 <div
                   role="group"
-                  aria-label="Quality"
+                  aria-label={CONTENT.ui.menu.quality}
                   className="mt-2 grid grid-cols-3 gap-1 rounded-md border border-[#f6ebdd]/15 p-1"
                 >
                   {QUALITY_OPTIONS.map((option) => (
@@ -235,7 +240,7 @@ export function OptionsDialog({
                           : "text-[#f6ebdd]/65 hover:text-[#f6ebdd]"
                       }`}
                     >
-                      {option}
+                      {CONTENT.ui.menu.qualityLevels[option]}
                     </button>
                   ))}
                 </div>
@@ -248,10 +253,10 @@ export function OptionsDialog({
                 onClick={onRecentre}
                 className={secondaryButton}
               >
-                Recentre view
+                {CONTENT.ui.menu.recentre}
               </button>
               <button type="button" onClick={onReset} className={secondaryButton}>
-                Reset
+                {CONTENT.ui.menu.reset}
               </button>
             </div>
           </section>
@@ -261,41 +266,44 @@ export function OptionsDialog({
               id="options-controls"
               className="text-[0.75rem] font-semibold uppercase tracking-[0.28em] text-[#c99b52]"
             >
-              Controls
+              {CONTENT.ui.menu.controls}
             </h3>
 
             <ul className="mt-3 space-y-2 text-xs leading-5 text-[#f6ebdd]/70">
               <li>
-                <Kbd>WASD</Kbd> walk · <Kbd>Shift</Kbd> run
+                <Kbd>{controls.walkKeys}</Kbd> {controls.walk} ·{" "}
+                <Kbd>{controls.runKeys}</Kbd> {controls.run}
               </li>
               <li>
-                <Kbd>Space</Kbd> jump
+                <Kbd>{controls.jumpKeys}</Kbd> {controls.jump}
               </li>
               <li>
-                <Kbd>Mouse</Kbd> look around ·{" "}
-                {coarsePointer ? "drag instead" : "click the room to grab it"}
+                <Kbd>{controls.lookKeys}</Kbd> {controls.look} ·{" "}
+                {coarsePointer ? controls.lookCoarse : controls.lookFine}
               </li>
               <li>
-                <Kbd>E</Kbd> enter the door
+                <Kbd>{controls.enterKeys}</Kbd> {controls.enter}
               </li>
               <li>
-                <Kbd>Click</Kbd> pet cats, pop balloons and eat the cake
+                <Kbd>{controls.interactKeys}</Kbd> {controls.interact}
               </li>
               <li>
-                <Kbd>Click</Kbd> a note to read it
+                <Kbd>{controls.noteKeys}</Kbd> {controls.note}
               </li>
               <li>
-                <Kbd>Esc</Kbd> menu
+                <Kbd>{controls.menuKeys}</Kbd> {controls.menu}
               </li>
             </ul>
 
             <p className="mt-4 flex flex-wrap items-center justify-center gap-2 rounded-md border border-[#c99b52]/30 bg-[#c99b52]/10 px-3 py-2 text-center text-xs font-medium tracking-wide text-[#f6ebdd]">
               {coarsePointer ? (
-                "Tap outside this panel to resume"
+                CONTENT.ui.menu.tapOutside
               ) : (
                 <>
                   <MouseIcon className="h-4 w-3 text-[#f6ebdd]/80" />
-                  Click outside to resume · <Kbd>Esc</Kbd> to close
+                  {CONTENT.ui.menu.clickOutside} ·{" "}
+                  <Kbd>{controls.menuKeys}</Kbd>{" "}
+                  {CONTENT.ui.menu.closeWithEsc}
                 </>
               )}
             </p>
