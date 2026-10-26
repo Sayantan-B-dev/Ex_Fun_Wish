@@ -10,16 +10,29 @@ import {
   type Group,
 } from "three";
 
-const EMOJIS = ["🎉", "🎂", "🎈", "✨", "🥳"];
+const EMOJIS = [
+  "\u{1F973}",
+  "\u{1F929}",
+  "\u{1F60A}",
+  "\u{1F389}",
+  "\u{1F382}",
+  "\u{1F31F}",
+  "\u{1F496}",
+  "\u{1F60E}",
+  "\u{1F970}",
+  "\u{1F308}",
+  "\u2728",
+  "\u{1F604}",
+];
 
-const WAVES = 3;
-const PER_WAVE = 9;
-const WAVE_DELAY = 0.36;
-const LIFETIME = 1.7;
+const WAVES = 2;
+const PER_WAVE = 6;
+const WAVE_DELAY = 0.22;
+const LIFETIME = 1.35;
 const TOTAL_TIME = (WAVES - 1) * WAVE_DELAY + LIFETIME;
-const SPRITE_SCALE = 1.6;
+const SPRITE_SCALE = 1.3;
 
-// The five emoji bitmaps are built once and reused by every celebration.
+// The emoji bitmaps are built once and reused by every celebration.
 let cachedTextures: CanvasTexture[] | null = null;
 
 function getEmojiTextures() {
@@ -48,7 +61,7 @@ function getEmojiTextures() {
   return cachedTextures;
 }
 
-/** Small deterministic PRNG, so a remount never reshuffles the burst. */
+/** Small deterministic PRNG, so one celebration keeps its own random pattern. */
 function seeded(seed: number) {
   let state = seed >>> 0;
 
@@ -73,33 +86,33 @@ type BurstMotion = {
   size: number;
 };
 
-function spawnEmojis(node: Group, y: number) {
+function spawnEmojis(node: Group, y: number, seed: number) {
   const textures = getEmojiTextures();
-  const random = seeded(0x9e3779b9);
+  const random = seeded(seed * 2654435761 + 0x9e3779b9);
   const sprites: Sprite[] = [];
 
   for (let wave = 0; wave < WAVES; wave += 1) {
     for (let index = 0; index < PER_WAVE; index += 1) {
       const material = new SpriteMaterial({
-        map: textures[(wave * PER_WAVE + index) % textures.length],
+        map: textures[Math.floor(random() * textures.length)],
         transparent: true,
         depthWrite: false,
       });
       const sprite = new Sprite(material);
       const angle = random() * Math.PI * 2;
-      const speed = 0.4 + random() * 0.65;
+      const speed = 0.35 + random() * 0.55;
 
       sprite.position.set(0, y, 0);
       sprite.visible = false;
       sprite.userData = {
-        originX: (random() - 0.5) * 0.24,
-        originZ: (random() - 0.5) * 0.24,
+        originX: (random() - 0.5) * 0.22,
+        originZ: (random() - 0.5) * 0.22,
         velocityX: Math.cos(angle) * speed,
-        velocityY: 1.05 + random() * 0.75,
+        velocityY: 0.95 + random() * 0.65,
         velocityZ: Math.sin(angle) * speed,
-        delay: wave * WAVE_DELAY + random() * 0.12,
-        spin: (random() - 0.5) * 2.6,
-        size: 0.16 + random() * 0.08,
+        delay: wave * WAVE_DELAY + random() * 0.1,
+        spin: (random() - 0.5) * 2.4,
+        size: 0.14 + random() * 0.07,
       } satisfies BurstMotion;
 
       node.add(sprite);
@@ -110,7 +123,7 @@ function spawnEmojis(node: Group, y: number) {
   return sprites;
 }
 
-export function CakeBurst({ y }: { y: number }) {
+export function CakeBurst({ y, seed = 1 }: { y: number; seed?: number }) {
   const group = useRef<Group>(null);
   const started = useRef(false);
   const elapsed = useRef(0);
@@ -144,7 +157,7 @@ export function CakeBurst({ y }: { y: number }) {
         return;
       }
 
-      spawned.current = spawnEmojis(node, y);
+      spawned.current = spawnEmojis(node, y, seed);
     }
 
     elapsed.current += Math.min(delta, 0.05);
@@ -176,7 +189,7 @@ export function CakeBurst({ y }: { y: number }) {
 
       sprite.visible = true;
       // A sideways sway keeps the streams from looking like straight lines.
-      const sway = Math.sin(age * 3.6 + motion.spin * 4) * 0.16;
+      const sway = Math.sin(age * 3.6 + motion.spin * 4) * 0.14;
 
       sprite.position.set(
         motion.originX + motion.velocityX * age + sway,
@@ -187,8 +200,8 @@ export function CakeBurst({ y }: { y: number }) {
       const scale =
         motion.size *
         SPRITE_SCALE *
-        (0.85 + progress * 0.55) *
-        (1 - progress * 0.3);
+        (0.85 + progress * 0.5) *
+        (1 - progress * 0.28);
       sprite.scale.setScalar(scale);
 
       const material = sprite.material as SpriteMaterial;

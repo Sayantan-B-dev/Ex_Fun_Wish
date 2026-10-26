@@ -1,219 +1,198 @@
 "use client";
 
-import { Html, useGLTF } from "@react-three/drei";
+import { Html } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import {
-  Suspense,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
-import {
-  ExtrudeGeometry,
-  Shape,
-  Vector3,
-  type PointLight,
-} from "three";
+import { Vector3, type Group, type Material, type Mesh } from "three";
 import { CakeBurst } from "./CakeBurst";
-import { Candle } from "./Candle";
-import { prepareModel } from "./Model";
-import { sliceCake } from "./cakeSlices";
-
-export const SLICE_COUNT = 8;
+import { SparkleBurst } from "./SparkleBurst";
+import { getPreparedModel } from "@/scene/assets";
+import { MODELS } from "@/content/models";
 
 /** The cake model and the cake table it stands on, shared with the birthday room. */
-export const CAKE_MODEL = "/modles/cake.glb";
-export const CAKE_TABLE_MODEL = "/modles/cake table.glb";
+export const CAKE_MODEL = MODELS.cake;
+export const CAKE_TABLE_MODEL = MODELS.cakeTable;
 export const CAKE_X = -3.55;
 export const CAKE_Z = -2.9;
 export const CAKE_TABLE_HEIGHT = 0.87;
 const CAKE_WIDTH = 0.72;
 
-/** The candles burn, then one press of F cuts the cake into slices. */
-export type CakeStage = "lit" | "cut";
+/** One click picks up and eats the whole cake; the bare table summons another. */
+export type CakeStage = "ready" | "empty";
 
 export type CakeControl = {
   stage: CakeStage;
-  /** Indices of the slices still on the stand. */
-  remaining: readonly number[];
-  /** Bumped each time a whole cake is eaten; also refreshes the emoji burst. */
+  /** Bumped each time a cake is eaten; also refreshes the emoji burst. */
   celebrations: number;
-  onFocusChange: (focused: boolean) => void;
-  onEat: (slice: number) => void;
+  onEatStart: () => void;
+  onEat: () => void;
   onSummon: () => void;
 };
 
 type CakeProps = {
   cake: CakeControl;
-  accent: string;
 };
 
 const INTERACT_RANGE = 3.2;
-const INTERACT_AIM_THRESHOLD = 0.86;
-/**
- * The cake keeps the model's shape while it is eaten: the wedges stay exactly
- * where the model had them, so only the slices that are actually gone leave a
- * gap. A spread-out ring of slices read as a second cake under the first.
- */
-const SLICE_GAP = 0;
-const CANDLE_COUNT = 3;
+const INTERACT_AIM_THRESHOLD = 0.82;
+const EAT_SECONDS = 1.68;
+const EAT_MS = EAT_SECONDS * 1000;
 
-function sliceShape(radius: number) {
-  const shape = new Shape();
-  shape.moveTo(0, 0);
-  shape.absarc(
-    0,
-    0,
-    radius,
-    -Math.PI / SLICE_COUNT,
-    Math.PI / SLICE_COUNT,
-    false,
-  );
-  shape.lineTo(0, 0);
-  return shape;
+function smoothstep(start: number, end: number, value: number) {
+  const t = Math.min(1, Math.max(0, (value - start) / (end - start)));
+  return t * t * (3 - 2 * t);
 }
 
-type CakeBodyProps = {
-  stage: CakeStage;
-  remaining: readonly number[];
-  onEat: (slice: number) => void;
-};
-
 /**
- * The cake is a real model, so its slices are cut out of the loaded geometry.
- * A solid wedge of sponge sits behind each shell piece: the model's cut faces
- * are open, and this keeps them from reading as hollow.
+ * The whole cake lifts toward the visitor's view, tips, then fades out. The
+ * room only swaps to the empty table after the eat beat, so the score and emoji
+ * burst land after it.
  */
-function CakeBody({ stage, remaining, onEat }: CakeBodyProps) {
-  const { scene } = useGLTF(CAKE_MODEL);
-  const [hoveredSlice, setHoveredSlice] = useState<number | null>(null);
+function CakeBody({ stage, eating }: { stage: CakeStage; eating: boolean }) {
+  const prepared = useMemo(() => {
+    try {
+      return getPreparedModel(CAKE_MODEL, {
+        size: CAKE_WIDTH,
+        fit: "width",
+        merge: true,
+      });
+    } catch {
+      return null;
+    }
+  }, []);
+  const materials = useMemo(() => {
+    if (!prepared) return [];
 
-  const prepared = useMemo(
-    () => prepareModel(scene, { size: CAKE_WIDTH, fit: "width" }),
-    [scene],
-  );
+    const clones = new Map<Material, Material>();
+    prepared.traverse((node) => {
+      const mesh = node as Mesh;
+      if (!mesh.isMesh || !mesh.material) return;
 
-  const sliced = useMemo(() => sliceCake(prepared, SLICE_COUNT), [prepared]);
+      const source = Array.isArray(mesh.material)
+        ? mesh.material
+        : [mesh.material];
+      const next = source.map((material) => {
+        let clone = clones.get(material);
+        if (!clone) {
+          clone = material.clone();
+          clones.set(material, clone);
+        }
+        return clone;
+      });
 
-  const fillingGeometry = useMemo(() => {
-    if (!sliced) return null;
-    const { radius, bottom, top: fillingTop } = sliced.filling;
-    const geometry = new ExtrudeGeometry(sliceShape(radius), {
-      depth: Math.max(fillingTop - bottom, 0.05),
-      bevelEnabled: false,
-      curveSegments: 14,
+      mesh.material = Array.isArray(mesh.material) ? next : next[0];
     });
-    geometry.rotateX(-Math.PI / 2);
-    return geometry;
-  }, [sliced]);
+
+    return [...clones.values()];
+  }, [prepared]);
+  const groupRef = useRef<Group>(null);
+  const camera = useThree((state) => state.camera);
+  const reducedMotion = useRef(false);
+  const progress = useRef(0);
+  const towardCamera = useMemo(() => new Vector3(), []);
+
+  useEffect(() => {
+    reducedMotion.current = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+  }, []);
 
   useEffect(
     () => () => {
-      fillingGeometry?.dispose();
+      for (const material of materials) material.dispose();
     },
-    [fillingGeometry],
+    [materials],
   );
 
-  const cut = stage === "cut" && sliced && fillingGeometry;
-  const candleY = sliced ? sliced.filling.top - 0.01 : 0;
-  const candleRadius = sliced ? sliced.filling.radius * 0.7 : 0;
+  const setOpacity = (value: number) => {
+    const transparent = value < 0.999;
+    for (const material of materials) {
+      if (material.transparent !== transparent) {
+        material.transparent = transparent;
+        material.needsUpdate = true;
+      }
+      material.opacity = value;
+      material.depthWrite = value > 0.99;
+    }
+  };
+
+  useFrame((_, delta) => {
+    const group = groupRef.current;
+    if (!group) return;
+
+    if (!eating) {
+      group.position.set(0, 0, 0);
+      group.rotation.set(0, 0, 0);
+      group.scale.setScalar(1);
+      setOpacity(1);
+      progress.current = 0;
+      return;
+    }
+
+    progress.current = Math.min(
+      1,
+      progress.current + Math.min(delta, 0.1) / EAT_SECONDS,
+    );
+
+    const t = progress.current;
+    const lift = smoothstep(0, 0.45, t);
+    const bite = smoothstep(0.42, 1, t);
+
+    if (reducedMotion.current) {
+      setOpacity(1 - smoothstep(0.02, 1, t));
+      return;
+    }
+
+    towardCamera.set(
+      camera.position.x - CAKE_X,
+      camera.position.y - (CAKE_TABLE_HEIGHT + 0.35),
+      camera.position.z - CAKE_Z,
+    );
+    if (towardCamera.lengthSq() > 0.0001) towardCamera.normalize();
+
+    group.position.set(
+      towardCamera.x * 0.48 * lift,
+      0.58 * lift,
+      towardCamera.z * 0.48 * lift,
+    );
+    group.rotation.x =
+      -0.28 * lift + Math.sin(t * Math.PI * 2) * 0.07 * bite;
+    group.rotation.y = 0.34 * lift;
+    group.rotation.z = Math.sin(t * Math.PI * 3) * 0.1 * bite;
+    group.scale.setScalar(1 - 0.12 * lift);
+
+    setOpacity(1 - smoothstep(0.02, 1, t));
+  });
+
+  if (!prepared || stage === "empty") return null;
 
   return (
-    <>
-      {!cut ? <primitive object={prepared} /> : null}
-
-      {cut
-        ? sliced.base.map((part, index) => (
-            <mesh
-              key={`board-${index}`}
-              geometry={part.geometry}
-              material={part.material}
-              castShadow
-              receiveShadow
-            />
-          ))
-        : null}
-
-      {cut
-        ? sliced.slices.map((slice, index) => {
-            if (!remaining.includes(index)) return null;
-
-            const [dx, dz] = slice.direction;
-            const hovered = hoveredSlice === index;
-
-            return (
-              <group
-                key={index}
-                position={[dx * SLICE_GAP, 0, dz * SLICE_GAP]}
-                onPointerDown={(event) => {
-                  if (event.nativeEvent.button !== 2) return;
-                  event.stopPropagation();
-                  onEat(index);
-                }}
-                onPointerOver={(event) => {
-                  event.stopPropagation();
-                  setHoveredSlice(index);
-                }}
-                onPointerOut={() => setHoveredSlice(null)}
-              >
-                {slice.parts.map((part, partIndex) => (
-                  <mesh
-                    key={partIndex}
-                    geometry={part.geometry}
-                    material={part.material}
-                    castShadow
-                    receiveShadow
-                  />
-                ))}
-
-                <mesh
-                  geometry={fillingGeometry}
-                  position={[0, sliced.filling.bottom, 0]}
-                  castShadow
-                  receiveShadow
-                >
-                  <meshStandardMaterial
-                    color={hovered ? "#e9c9a3" : "#f1dcc0"}
-                    roughness={0.92}
-                  />
-                </mesh>
-              </group>
-            );
-          })
-        : null}
-
-      {stage === "lit" && sliced
-        ? Array.from({ length: CANDLE_COUNT }, (_, index) => {
-            const angle = (index / CANDLE_COUNT) * Math.PI * 2;
-            return (
-              <group
-                key={`candle-${index}`}
-                position={[
-                  Math.cos(angle) * candleRadius,
-                  candleY,
-                  Math.sin(angle) * candleRadius,
-                ]}
-              >
-                <Candle height={0.11} radius={0.018} phase={index * 1.7} />
-              </group>
-            );
-          })
-        : null}
-    </>
+    <group ref={groupRef}>
+      <primitive object={prepared} dispose={null} />
+    </group>
   );
 }
 
-export function Cake({ cake, accent }: CakeProps) {
-  const { stage, remaining, celebrations, onFocusChange, onEat, onSummon } = cake;
+export function Cake({ cake }: CakeProps) {
+  const { stage, celebrations, onEatStart, onEat, onSummon } = cake;
+  const gl = useThree((state) => state.gl);
   const camera = useThree((state) => state.camera);
   const [hovered, setHovered] = useState(false);
   const [near, setNear] = useState(false);
   const [aimed, setAimed] = useState(false);
+  const [eating, setEating] = useState(false);
+  const [summonBurst, setSummonBurst] = useState(0);
+  const previousStage = useRef(stage);
   const nearRef = useRef(false);
   const aimedRef = useRef(false);
-  const reduceMotion = useRef(false);
-  const lightRef = useRef<PointLight>(null);
+  const eatingRef = useRef(false);
+  const eatTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const cakeCenter = useMemo(
     () => new Vector3(CAKE_X, CAKE_TABLE_HEIGHT + 0.35, CAKE_Z),
@@ -222,17 +201,33 @@ export function Cake({ cake, accent }: CakeProps) {
   const lookDirection = useMemo(() => new Vector3(), []);
   const toCake = useMemo(() => new Vector3(), []);
 
-  useEffect(() => {
-    reduceMotion.current = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-  }, []);
+  const beginEat = useCallback(() => {
+    if (stage !== "ready" || eatingRef.current) return;
+
+    eatingRef.current = true;
+    setEating(true);
+    onEatStart();
+    eatTimer.current = setTimeout(() => {
+      eatTimer.current = null;
+      onEat();
+      eatingRef.current = false;
+      setEating(false);
+    }, EAT_MS);
+  }, [onEat, onEatStart, stage]);
+
+  useEffect(
+    () => () => {
+      if (eatTimer.current) clearTimeout(eatTimer.current);
+    },
+    [],
+  );
 
   useEffect(() => {
-    onFocusChange(near && (hovered || aimed));
-  }, [hovered, near, aimed, onFocusChange]);
-
-  useEffect(() => () => onFocusChange(false), [onFocusChange]);
+    if (previousStage.current === "empty" && stage === "ready") {
+      setSummonBurst((current) => current + 1);
+    }
+    previousStage.current = stage;
+  }, [stage]);
 
   const checkDistance = () => {
     const nextNear = camera.position.distanceTo(cakeCenter) < INTERACT_RANGE;
@@ -253,31 +248,37 @@ export function Cake({ cake, accent }: CakeProps) {
     }
   };
 
-  useFrame(({ clock }) => {
-    // Walking up to the cake has to arm the prompt even without a pointer move.
-    checkDistance();
+  useFrame(checkDistance);
 
-    if (stage !== "lit" || reduceMotion.current) return;
+  // While the pointer is locked, mouse clicks keep their last screen position,
+  // so the crosshair decides: if the visitor is aiming at the cake, the click
+  // eats or summons it.
+  useEffect(() => {
+    const handleClick = (event: MouseEvent) => {
+      if (window.matchMedia("(pointer: coarse)").matches) return;
+      if (!document.pointerLockElement) return;
+      if (!nearRef.current || !aimedRef.current) return;
 
-    const time = clock.elapsedTime;
+      const target = event.target;
+      const onRoom =
+        target instanceof Element &&
+        (target === gl.domElement || target.contains(gl.domElement));
+      if (!onRoom) return;
 
-    if (lightRef.current) {
-      // Layered sines give a candle-like flicker without hard random jumps.
-      lightRef.current.intensity =
-        1.15 +
-        Math.sin(time * 13.2) * 0.22 +
-        Math.sin(time * 7.4 + 1.3) * 0.16 +
-        Math.sin(time * 21.7 + 2.4) * 0.1;
-    }
-  });
+      if (stage === "ready") beginEat();
+      else if (stage === "empty") onSummon();
+    };
 
-  const empty = remaining.length === 0;
-  const prompt =
-    stage === "lit"
-      ? "Press F to blow out the candles"
-      : empty
-        ? "Click to summon a new cake"
-        : "Right-click a slice to eat it";
+    window.addEventListener("click", handleClick);
+    return () => window.removeEventListener("click", handleClick);
+  }, [beginEat, gl, stage, onSummon]);
+
+  const empty = stage === "empty";
+  const prompt = eating
+    ? "Picking it up..."
+    : stage === "ready"
+      ? "Click to eat the cake"
+      : "Click to summon a new cake";
 
   return (
     <group
@@ -289,48 +290,44 @@ export function Cake({ cake, accent }: CakeProps) {
       }}
       onPointerMove={checkDistance}
       onPointerOut={() => setHovered(false)}
-    >
-      <Suspense fallback={null}>
-        <CakeBody stage={stage} remaining={remaining} onEat={onEat} />
-      </Suspense>
+      onClick={(event) => {
+        if (document.pointerLockElement) return;
+        if (!nearRef.current) return;
 
-      {stage === "lit" ? (
-        <pointLight
-          ref={lightRef}
-          position={[0, 0.72, 0]}
-          color="#ffb45a"
-          intensity={1.4}
-          distance={2.8}
-        />
-      ) : null}
+        event.stopPropagation();
+        if (stage === "ready") beginEat();
+        else if (stage === "empty") onSummon();
+      }}
+    >
+      {empty ? null : <CakeBody stage={stage} eating={eating} />}
 
       {empty ? (
         <group position={[0, 0.1, 0]}>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.24, 0]}>
-            <ringGeometry args={[0.24, 0.32, 32]} />
-            <meshBasicMaterial color={accent} transparent opacity={0.5} />
-          </mesh>
-          <mesh
-            position={[0, 0.2, 0]}
-            onClick={(event) => {
-              if (!nearRef.current) return;
-              event.stopPropagation();
-              onSummon();
-            }}
-            onPointerOver={(event) => {
-              event.stopPropagation();
-              setHovered(true);
-              checkDistance();
-            }}
-            onPointerOut={() => setHovered(false)}
-          >
-            <cylinderGeometry args={[0.34, 0.34, 0.42, 20]} />
+          {/* Invisible target: the bare table is summonable without a marker. */}
+          <mesh position={[0, 0.2, 0]}>
+            <cylinderGeometry args={[0.45, 0.45, 0.5, 16]} />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
         </group>
       ) : null}
 
-      {celebrations > 0 ? <CakeBurst key={celebrations} y={1.1} /> : null}
+      {summonBurst > 0 ? (
+        <SparkleBurst
+          key={summonBurst}
+          position={[0, 0.78, 0]}
+          color="#ffe4a0"
+          count={72}
+          life={1.45}
+          size={0.085}
+          spread={1.5}
+          lift={2.2}
+          gravity={1.7}
+        />
+      ) : null}
+
+      {celebrations > 0 ? (
+        <CakeBurst key={celebrations} y={1.1} seed={celebrations} />
+      ) : null}
 
       {near && (hovered || aimed) ? (
         <Html
