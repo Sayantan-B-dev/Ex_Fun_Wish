@@ -1,12 +1,15 @@
 import SceneRoot from "@/scene/SceneRoot";
+import { getMusicTracks } from "@/content/music";
+import { PROFILE } from "@/content/profile";
 import { ROOMS, START_ROOM } from "@/content/rooms";
 
 export default function Home() {
   const startRoom = ROOMS[START_ROOM];
+  const musicTracks = getMusicTracks();
 
   return (
     <main className="relative h-dvh w-full overflow-hidden bg-[#10101a]">
-      <h1 className="sr-only">Three-Room Birthday Experience</h1>
+      <h1 className="sr-only">{PROFILE.name}&apos;s Homegirl HQ</h1>
 
       {/* Static first paint: visible before the client canvas mounts. */}
       <div
@@ -24,7 +27,7 @@ export default function Home() {
         </p>
       </div>
 
-      <SceneRoot />
+      <SceneRoot musicTracks={musicTracks} />
     </main>
   );
 }
