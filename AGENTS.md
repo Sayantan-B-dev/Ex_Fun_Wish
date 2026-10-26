@@ -48,13 +48,24 @@ Think like two experienced developers reviewing each other’s work: question un
 - `src/scene/SceneRoot.tsx` owns the WebGL check, the single `Canvas`, active-room state, the cake state, the door-open plus fade transition, the menu and pause state, the in-world door prompt, next-room photo preload, and the fallbacks. Its module body also installs three's `setConsoleFunction` hook to drop the `Clock` deprecation notice that @react-three/fiber still triggers per canvas, while forwarding every other three.js warning and error.
 - `src/components/OptionsDialog.tsx` is the Esc menu, laid out in three columns: the profile preview (draggable) with its stats, the settings (look sensitivity, WASD speed, field of view, recentre, reset) and the control list. There is no Explore button.
 - `src/components/PauseOverlay.tsx` is the paused state shown whenever the room is unlocked and the menu is closed: blurred scene, a centred “Click to interact” panel and a Menu shortcut. That click is what re-requests the pointer lock, because the browser rejects a lock requested from the Esc keydown itself.
+- `src/components/ClickHint.tsx` is the mouse cue on the backdrop of the pause and menu overlays: clicking outside a panel resumes the room, and the hint says so instead of leaving the visitor to guess.
+- `src/components/StatsMonitor.tsx` is the bottom-left performance card (fps, frame time, jitter, draw calls, triangles, textures, geometries, JS heap, DOM nodes, long tasks, network rtt). Its `RenderMetricsBridge` sits inside the canvas, copies three's counters into the plain object in `renderMetrics.ts` once per frame, and the card samples the animation loop only twice a second, so neither one re-renders React per frame.
 - `src/components/IntroOverlay.tsx` is the replaceable HTML intro shown until the first frame is drawable.
 - `src/components/Candle.tsx` is the shared candle: one lathed flame geometry reused by every candle, with a wobble that respects reduced motion.
 - `src/components/Cake.tsx` is the birthday cake: `F` blows out the candles and separates the eight slices, right-click eats a slice, and the empty stand summons a new cake. The profile counts whole cakes, so the score moves only when the last slice goes.
 - `src/components/CakeBurst.tsx` fires five emoji sprites out of the cake in three waves when a whole cake is finished. It builds and animates them imperatively in `useFrame` (no React state per frame) and skips entirely under reduced motion.
 - `src/components/ProfileCard.tsx` is the bottom-right stat card: player model that turns with the camera's yaw and pitch, name, aura, cakes eaten and the menu trigger. Its `ProfileAvatar` and `ProfileFacts` are reused by the menu.
-- `src/content/rooms.ts` is the single source of truth for room order, titles, copy, palettes, text colours, frame captions with photo paths, and next-room links.
+- `src/content/rooms.ts` is the single source of truth for room order, titles, copy, palettes, text colours, frame captions with photo paths, sticky-note labels and messages, and next-room links.
 - `src/components/PictureFrame.tsx` shows the caption on the photo itself once the visitor is close and hovers or taps it.
+- `src/components/StickyNote.tsx` is a paper note on a table: hover or aim at it and press `F` (or tap it) to read it. `src/components/NoteCard.tsx` is the card that message opens into, with a corner close button; opening one releases the pointer so the button is clickable, closing it re-locks the pointer from that same click, and Esc or F closes it too.
+- `src/scene/SceneRoot.tsx` holds the open note, so a note card suppresses the menu, the pause overlay and walking while it is on screen.
+- `src/components/Model.tsx` loads a GLB through drei's shared cache, clones it, scales it to a target height or width, puts its base on the floor and centres it, and drops only that prop if the file fails. Rooms therefore give a file and a size, never a hand-tuned scale. `merge` collapses the file's many small meshes into one mesh per material (the room windows ship 94 and 25 meshes; the profile avatar 103), which keeps the draw count low enough to stay smooth; the same helper is applied to the avatar clone in `ProfileCard`.
+- `src/components/cakeSlices.ts` cuts the cake model's triangles into eight wedges at load time, leaving the board whole and reporting the size of the solid filling that backs each shell piece, so the model cake keeps the cut-and-eat interaction.
+- `src/components/RoomShell.tsx` builds the shared room from the model assets: tiled floor (only the texture is usable, the export's index buffer is degenerate), rug, ceiling tiles, pendant lamp, two mirrored window pairs, the glass wall with its repeating railing, and the wall boxes. Walls take a downscaled plaster photo from `public/wall-textures/`; the full-size sources live in `assets/wall-textures/` and are never served. Wall UVs are projected from world position, so the plaster keeps one tile size across every panel and every room. The starfield inside which the room floats turns continuously about the room's vertical axis.
+- Lighting is one soft top-centre source per room: ambient, hemisphere, a downward directional and a point light under the pendant. No light casts shadows, so models and windows stay out of shadow maps and the room costs less to draw.
+- Model furniture per room: the greatness room has the bookcase plus the reading table with its book stack and one note; the birthday room has the cake table under the model cake and the wandering, pushable balloon cluster; the wishes room has the victorian coffee table turned across the room with the candlestick, melted candles and three fanned notes.
+- `src/content/layout.ts` holds the furniture placements and collision footprints. `PlayerControls` keeps the walker out of those boxes, lets low tops be jumped onto, and leaves the cake table solid.
+- The quality control in the menu trades render resolution and antialiasing only (`low` / `balanced` / `high`). Room changes fade out for two seconds, swap and preload under the cover, then fade back in for two seconds.
 - `src/rooms/` contains the three room compositions.
 - `src/components/` contains the shared room shell, stage, door, picture frame, and wall text primitives.
 - `src/tests/rooms.test.ts` checks the navigation loop, door labels, placeholder captions, wall-text colours, and that every configured photo exists under `public/`.
@@ -128,6 +139,8 @@ Specific rules:
 - Keep essential navigation available while the next room's decorative assets are still loading.
 
 ## 8. Tiny tests, every time
+
+Do not run `npm run lint` or `npm run build` on your own initiative in this project: the user runs those, and they delay the work. Implement what was asked and stop. Run them only when the user reports a problem or explicitly asks for a check.
 
 Run a small, relevant test for each feature group. The minimum expectations are:
 

@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -79,6 +79,55 @@ describe("room navigation", () => {
         expect(existsSync(resolve(publicDir, frame.image.slice(1)))).toBe(true);
       }
     }
+  });
+
+  it("points every room model at a file inside public/modles", () => {
+    const srcDir = resolve(process.cwd(), "src");
+    const publicDir = resolve(process.cwd(), "public");
+    const urls = new Set<string>();
+
+    for (const file of readdirSync(srcDir, { recursive: true, encoding: "utf8" })) {
+      if (!file.endsWith(".ts") && !file.endsWith(".tsx")) continue;
+
+      const source = readFileSync(resolve(srcDir, file), "utf8");
+      for (const match of source.matchAll(/["'`](\/modles\/[^"'`]+\.glb)["'`]/g)) {
+        urls.add(match[1]);
+      }
+    }
+
+    expect(urls.size).toBeGreaterThan(0);
+    for (const url of urls) {
+      expect(existsSync(resolve(publicDir, url.slice(1)))).toBe(true);
+    }
+  });
+
+  it("serves a downscaled wall texture for every room", () => {
+    const publicDir = resolve(process.cwd(), "public");
+
+    for (const id of ROOM_ORDER) {
+      const texture = ROOMS[id].wallTexture;
+      expect(texture.startsWith("/wall-textures/")).toBe(true);
+      expect(existsSync(resolve(publicDir, texture.slice(1)))).toBe(true);
+    }
+  });
+
+  it("keeps every sticky note identified and readable", () => {
+    for (const id of ROOM_ORDER) {
+      const ids = ROOMS[id].notes.map((note) => note.id);
+      expect(new Set(ids).size).toBe(ids.length);
+
+      for (const note of ROOMS[id].notes) {
+        expect(note.id).toBeTruthy();
+        expect(note.label.trim()).not.toBe("");
+        expect(note.message.trim().length).toBeGreaterThan(12);
+      }
+    }
+  });
+
+  it("puts notes only where a table carries them", () => {
+    expect(ROOMS.greatness.notes).toHaveLength(1);
+    expect(ROOMS.birthday.notes).toHaveLength(0);
+    expect(ROOMS.wishes.notes).toHaveLength(3);
   });
 
   it("chooses a readable wall-copy colour per room", () => {
