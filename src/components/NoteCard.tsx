@@ -10,15 +10,12 @@ type NoteCardProps = {
 
 /**
  * The message of a sticky note, read as a card. The pointer is free while this
- * is open, so the corner button is the real way out; Esc and F match the rest
- * of the room's controls.
+ * is open, so the corner button is the real way out; Esc closes it too.
  */
 export function NoteCard({ note, onClose }: NoteCardProps) {
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" && event.code !== "KeyF") return;
-      // Holding F must not open and close the card in one press.
-      if (event.repeat) return;
+      if (event.key !== "Escape" || event.repeat) return;
       event.preventDefault();
       onClose();
     };

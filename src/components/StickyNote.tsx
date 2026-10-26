@@ -25,8 +25,8 @@ type StickyNoteProps = {
 };
 
 /**
- * A paper note on a table: hover or aim at it and press F to open the message
- * as a card. The same click that works on touch opens it on a tap.
+ * A paper note on a table: aim at it and click to open the message as a card.
+ * The same click opens it on a tap.
  */
 export function StickyNote({
   note,
@@ -40,7 +40,6 @@ export function StickyNote({
   const [hovered, setHovered] = useState(false);
   const [near, setNear] = useState(false);
   const [aimed, setAimed] = useState(false);
-  const hoveredRef = useRef(false);
   const nearRef = useRef(false);
   const aimedRef = useRef(false);
 
@@ -68,22 +67,19 @@ export function StickyNote({
   useFrame(checkFocus);
 
   useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.code !== "KeyF" || event.repeat) return;
-      if (!nearRef.current) return;
-      if (!hoveredRef.current && !aimedRef.current) return;
+    const handleClick = (event: MouseEvent) => {
+      if (!document.pointerLockElement) return;
+      if (!nearRef.current || !aimedRef.current) return;
 
-      // F only reads while the room has the visitor: paused input belongs to
-      // the menu, and a touch screen has no pointer lock to check against.
-      const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
-      if (!document.pointerLockElement && !coarsePointer) return;
-
+      // The crosshair is the cursor while locked; claim the click before the
+      // door or a nearby cat hears it.
       event.preventDefault();
+      event.stopImmediatePropagation();
       onRead(note);
     };
 
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    window.addEventListener("click", handleClick, true);
+    return () => window.removeEventListener("click", handleClick, true);
   }, [note, onRead]);
 
   const focused = near && (hovered || aimed);
@@ -94,13 +90,11 @@ export function StickyNote({
         rotation={[-Math.PI / 2, 0, yaw]}
         onPointerOver={(event) => {
           event.stopPropagation();
-          hoveredRef.current = true;
           setHovered(true);
           checkFocus();
         }}
         onPointerMove={checkFocus}
         onPointerOut={() => {
-          hoveredRef.current = false;
           setHovered(false);
         }}
         onClick={(event) => {
@@ -144,7 +138,7 @@ export function StickyNote({
           style={{ pointerEvents: "none" }}
         >
           <div className="glass-chip whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium tracking-wide text-[#f6ebdd]">
-            Press F to read the note
+            Click to read the note
           </div>
         </Html>
       ) : null}
