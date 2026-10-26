@@ -1,10 +1,8 @@
-"use client";
+﻿"use client";
 
-import { useGLTF } from "@react-three/drei";
 import { Canvas, useFrame } from "@react-three/fiber";
 import {
   Component,
-  Suspense,
   useEffect,
   useMemo,
   useRef,
@@ -13,14 +11,12 @@ import {
   type ReactNode,
 } from "react";
 import { Box3, MathUtils, Vector3, type Group } from "three";
-import { mergeModelByMaterial } from "./Model";
+import { getMergedModel } from "@/scene/assets";
+import { MODELS } from "@/content/models";
+import { PROFILE } from "@/content/profile";
 import type { CameraLook } from "@/scene/PlayerControls";
 
-// Placeholder profile copy until real details are supplied.
-const PROFILE_NAME = "AMAZING";
-const PROFILE_AURA = "Too high";
-
-const PLAYER_MODEL = "/modles/player_model.glb";
+const PLAYER_MODEL = MODELS.player;
 const MAX_TILT = 0.9;
 
 type AvatarBoundaryProps = {
@@ -57,19 +53,11 @@ function AvatarModel({
   lookRef: { current: CameraLook };
   dragRef: { current: AvatarDrag };
 }) {
-  const { scene } = useGLTF(PLAYER_MODEL);
   const group = useRef<Group>(null);
   const reduceMotion = useRef(false);
 
-  // Each preview owns a clone: one three.js object cannot hang under two
-  // parents, and the loaded scene stays untouched for the next mount. The
-  // avatar file is 103 meshes; merging leaves one draw call in this canvas.
-  const model = useMemo(() => {
-    const clone = scene.clone(true);
-    clone.updateMatrixWorld(true);
-    mergeModelByMaterial(clone);
-    return clone;
-  }, [scene]);
+  // The merged template is shared, so both previews reuse its geometry.
+  const model = useMemo(() => getMergedModel(PLAYER_MODEL), []);
 
   useEffect(() => {
     reduceMotion.current = window.matchMedia(
@@ -111,7 +99,7 @@ function AvatarModel({
           -fit.center.z * fit.scale,
         ]}
       >
-        <primitive object={model} />
+        <primitive object={model} dispose={null} />
       </group>
     </group>
   );
@@ -181,19 +169,17 @@ export function ProfileAvatar({
     >
       {ready ? (
         <Canvas
-          dpr={[1, 1]}
+          dpr={[0.5, 0.75]}
           camera={{ position: [0, 0.05, 2.3], fov: 30 }}
-          gl={{ alpha: true, antialias: true }}
+          gl={{ alpha: true, antialias: false, powerPreference: "low-power" }}
           style={{ background: "transparent" }}
         >
           <ambientLight intensity={0.85} />
           <directionalLight position={[2, 3, 2]} intensity={1.5} />
           <pointLight position={[-2, 1, -1]} intensity={0.8} color="#c99b52" />
-          <Suspense fallback={null}>
-            <AvatarBoundary>
-              <AvatarModel lookRef={lookRef} dragRef={dragRef} />
-            </AvatarBoundary>
-          </Suspense>
+          <AvatarBoundary>
+            <AvatarModel lookRef={lookRef} dragRef={dragRef} />
+          </AvatarBoundary>
         </Canvas>
       ) : (
         <div className="h-full w-full animate-pulse bg-[#1b1b2a]" />
@@ -215,14 +201,16 @@ export function ProfileFacts({ cakesEaten, className = "" }: ProfileFactsProps) 
           Name
         </dt>
         <dd className="truncate font-script text-lg leading-4 text-[#f6ebdd]">
-          {PROFILE_NAME}
+          {PROFILE.name}
         </dd>
       </div>
       <div className="flex items-baseline justify-between gap-2">
         <dt className="text-[0.75rem] uppercase tracking-[0.18em] text-[#f6ebdd]/40">
-          Aura
+          Date of birth
         </dt>
-        <dd className="truncate font-medium text-[#f6ebdd]">{PROFILE_AURA}</dd>
+        <dd className="truncate font-mono text-sm text-[#f6ebdd]">
+          {PROFILE.dateOfBirth}
+        </dd>
       </div>
       <div className="flex items-baseline justify-between gap-2">
         <dt className="text-[0.75rem] uppercase tracking-[0.18em] text-[#f6ebdd]/40">

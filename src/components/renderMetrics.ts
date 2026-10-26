@@ -17,3 +17,27 @@ export const renderMetrics: RenderMetrics = {
   geometries: 0,
   textures: 0,
 };
+
+export type FrameStats = {
+  frames: number;
+  totalMs: number;
+  worstMs: number;
+  longTasks: number;
+};
+
+export const frameStats: FrameStats = {
+  frames: 0,
+  totalMs: 0,
+  worstMs: 0,
+  longTasks: 0,
+};
+
+/** The stats card consumes the window once a second, so the loop stays tiny. */
+export function consumeFrameStats(): FrameStats {
+  const snapshot = { ...frameStats };
+  frameStats.frames = 0;
+  frameStats.totalMs = 0;
+  frameStats.worstMs = 0;
+  frameStats.longTasks = 0;
+  return snapshot;
+}

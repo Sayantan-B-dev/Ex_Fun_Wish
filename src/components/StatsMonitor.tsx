@@ -1,15 +1,19 @@
-"use client";
+﻿"use client";
 
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useState } from "react";
-import { renderMetrics } from "./renderMetrics";
+import {
+  consumeFrameStats,
+  frameStats,
+  renderMetrics,
+} from "./renderMetrics";
 
 type Sample = {
   fps: number;
   frameMs: number;
   jitter: number;
   heapMb: number;
-  heapLimitMb: number;
+  heapPercent: number;
   nodes: number;
   longTasks: number;
   rtt: number | null;
@@ -20,13 +24,13 @@ const EMPTY: Sample = {
   frameMs: 0,
   jitter: 0,
   heapMb: 0,
-  heapLimitMb: 0,
+  heapPercent: 0,
   nodes: 0,
   longTasks: 0,
   rtt: null,
 };
 
-const SAMPLE_MS = 500;
+const SAMPLE_MS = 1000;
 
 /** Chrome exposes the JS heap; other engines simply leave the row blank. */
 function readHeap() {
@@ -36,44 +40,26 @@ function readHeap() {
     }
   ).memory;
 
-  if (!memory) return { heapMb: 0, heapLimitMb: 0 };
+  if (!memory) return { heapMb: 0, heapPercent: 0 };
 
   return {
     heapMb: memory.usedJSHeapSize / 1048576,
-    heapLimitMb: memory.jsHeapSizeLimit / 1048576,
+    // The percentage of the heap limit is a better warning than the raw MB.
+    heapPercent: (memory.usedJSHeapSize / memory.jsHeapSizeLimit) * 100,
   };
 }
 
 /**
- * Frames are counted on the animation loop, but the numbers are only pushed
- * into state twice a second: a debug card is not worth a render per frame.
+ * Frames are counted on the render loop by the bridge inside the canvas; this
+ * card only reads the window once a second. It used to run a second animation
+ * loop just to measure the first, which was measurable overhead on its own.
  */
 export function StatsMonitor() {
   const [sample, setSample] = useState<Sample>(EMPTY);
 
   useEffect(() => {
-    let frames = 0;
-    let frameTotal = 0;
-    let frameWorst = 0;
-    let frameCount = 0;
     let longTasks = 0;
-    let previous = performance.now();
-    let windowStart = previous;
-    let raf = 0;
-
-    const tick = (now: number) => {
-      const delta = now - previous;
-      previous = now;
-
-      // A tab that was hidden hands back one enormous delta; ignore it.
-      if (delta > 0 && delta < 1000) {
-        frameTotal += delta;
-        frameWorst = Math.max(frameWorst, delta);
-        frameCount += 1;
-      }
-      frames += 1;
-      raf = requestAnimationFrame(tick);
-    };
+    let windowStart = performance.now();
 
     let observer: PerformanceObserver | null = null;
     try {
@@ -85,37 +71,31 @@ export function StatsMonitor() {
       observer = null;
     }
 
-    raf = requestAnimationFrame(tick);
-
     const timer = window.setInterval(() => {
       const now = performance.now();
       const elapsed = Math.max(now - windowStart, 1);
-      const frameMs = frameCount > 0 ? frameTotal / frameCount : 0;
+      const frames = consumeFrameStats();
+      const frameMs = frames.frames > 0 ? frames.totalMs / frames.frames : 0;
       const connection = (
         navigator as Navigator & { connection?: { rtt?: number } }
       ).connection;
 
       setSample({
-        fps: (frames * 1000) / elapsed,
+        fps: (frames.frames * 1000) / elapsed,
         frameMs,
         // How far the slowest frame in the window ran past the average.
-        jitter: frameCount > 0 ? Math.max(frameWorst - frameMs, 0) : 0,
+        jitter: frames.frames > 0 ? Math.max(frames.worstMs - frameMs, 0) : 0,
         ...readHeap(),
         nodes: document.getElementsByTagName("*").length,
         longTasks,
         rtt: typeof connection?.rtt === "number" ? connection.rtt : null,
       });
 
-      frames = 0;
-      frameTotal = 0;
-      frameWorst = 0;
-      frameCount = 0;
       longTasks = 0;
       windowStart = now;
     }, SAMPLE_MS);
 
     return () => {
-      cancelAnimationFrame(raf);
       window.clearInterval(timer);
       observer?.disconnect();
     };
@@ -140,6 +120,10 @@ export function StatsMonitor() {
         <Row
           label="Heap MB"
           value={sample.heapMb > 0 ? sample.heapMb.toFixed(0) : "n/a"}
+        />
+        <Row
+          label="Heap %"
+          value={sample.heapPercent > 0 ? `${sample.heapPercent.toFixed(0)}%` : "n/a"}
         />
         <Row label="Nodes" value={String(sample.nodes)} />
         <Row label="Tasks" value={String(sample.longTasks)} />
@@ -180,19 +164,28 @@ function formatCount(value: number) {
 }
 
 /**
- * Lives inside the canvas: copies three's counters into the shared object once
- * per frame. It must be the last writer, so it does not touch React state.
+ * Lives inside the canvas: copies three's counters and the frame time into the
+ * shared object once per frame. It must be the last writer, so it does not
+ * touch React state.
  */
 export function RenderMetricsBridge() {
   const gl = useThree((state) => state.gl);
 
-  useFrame(() => {
+  useFrame((_, delta) => {
     const info = gl.info;
     renderMetrics.calls = info.render.calls;
     renderMetrics.triangles = info.render.triangles;
     renderMetrics.geometries = info.memory.geometries;
     renderMetrics.textures = info.memory.textures;
+
+    const ms = delta * 1000;
+    if (ms > 0 && ms < 1000) {
+      frameStats.frames += 1;
+      frameStats.totalMs += ms;
+      frameStats.worstMs = Math.max(frameStats.worstMs, ms);
+    }
   });
 
   return null;
 }
+
