@@ -1,4 +1,4 @@
-# Three-Room Birthday Experience
+# Homegirl HQ
 
 A small, browser-based 3D birthday experience with three connected rooms. The mood is a stylized anime-inspired interior with believable materials, warm lighting, and selective reflections. The project is intentionally frontend-only and should stay easy to edit.
 
@@ -9,18 +9,22 @@ The repository is scaffolded with Next.js 16 (App Router, TypeScript, Tailwind C
 The visitor starts inside the first room. Each room has one visible door. The door label tells the visitor which room comes next, and activating the door transitions to that room.
 
 ```text
-Her Greatness  ->  Happy Birthday  ->  All the Wishes
+Homegirl HQ  ->  Birthday Girl  ->  Make a Wish
       ^                                      |
       |______________________________________|
 ```
 
 | Room | Purpose | Content examples |
 | --- | --- | --- |
-| `greatness` | Celebrate who she is | Photos, achievements, memories, qualities, a short introduction |
+| `greatness` | Celebrate the homegirl | Photos, memories, qualities, a short introduction |
 | `birthday` | The birthday moment | Birthday title, celebratory images, decorations, warm lighting |
 | `wishes` | Personal messages | Wishes, notes, pictures, messages from friends and family |
 
 The first version uses a portal-style room transition. It does not need corridors, character movement, collision physics, or all three room interiors rendered at the same time. The single visible door per room stays a deliberate visual rule.
+
+Every audio file in `public/music` joins the root playlist automatically, in alphabetical order. Only the opening track loads with the rest of the intro; while a track plays, the next two fetch quietly in the background. Playback keeps running across room changes and loops back to the start. Browsers block autoplay, so the first click or key press starts it. The Esc menu shows the current track with previous, play/pause, next, mute, a seek timer and a volume slider.
+
+The first room's cats wander around the floor. Move close to one to see a prompt, then click or tap it to hear a yipee and pet it. The birthday room scatters two hundred bouncy balls, and aiming at a balloon body shows its pop prompt; a click or a tap then pops it with a spark and a fresh balloon in return; a small counter tracks how many you have popped. The wishes room hangs softly outlined cats that drift through the air and spin when you look directly at their bodies, adding the oiia loop over the music. Walking plays a quiet footstep loop that stops when you do.
 
 ## Non-goals for the first version
 
@@ -28,7 +32,7 @@ Do not start by building the full loading animation or a detailed 3D art scene. 
 
 - No backend, database, authentication, admin dashboard, or CMS.
 - No Next.js API routes, route handlers, server actions, middleware, or server-side database access.
-- No physics engine, free-roaming controller, collision system, or real-world navigation.
+- No general physics engine or real-world navigation; collision checks stay local and simple.
 - No large animation framework, global state library, custom shader framework, or procedural scene generator unless a real requirement appears.
 - No real-time mirror reflections on every surface.
 - No downloading a complete room model before the basic room loop works.
@@ -112,20 +116,18 @@ A content change should normally mean editing `rooms.ts` or replacing a file und
 - Record a source and license for every third-party 3D model, HDRI, texture, font, or sound in an asset note or a small section of the content file.
 - Use your own photographs and writing where intended. Do not fetch or display private images from third-party sites without permission.
 
-## Progressive loading: show something first
+## Intro preload: show truthful progress
 
-The page should reveal content in this order:
+This project chooses one deliberate blocking load so every room is warm before the first frame:
 
-1. Render the HTML/CSS shell from the server immediately, including a calm background and a small loading state if the 3D canvas is not ready yet.
-2. Render the basic room geometry as soon as the canvas is ready. Geometry and default materials should not depend on network assets.
-3. Load the most important first-room visual first. Show a frame placeholder while it loads.
-4. Load the remaining visible pictures as separate small pieces, so one slow picture does not hold up the whole scene.
-5. Once the first room is usable, quietly warm the cache for the **next** room's most important assets. After each transition, repeat for the next room.
-6. Load decorative effects and optional audio only when needed and only after the core experience works.
+1. Render the HTML/CSS shell from the server immediately, then the intro with real progress.
+2. Measure assets with `HEAD` and load all three rooms' models, photos and music through one shared module.
+3. Report bytes, completed assets, total assets, and the current file. Never fake progress.
+4. Downscale textures at runtime and release decoded originals before mounting the canvas.
+5. Compile shaders and paint a few frames behind the intro, then reveal the room.
+6. Door transitions only swap already-loaded rooms; they never fetch assets.
 
-For React Three Fiber, use small, local `Suspense` boundaries around asset-dependent pieces rather than wrapping the whole room in one boundary. Drei's `useGLTF.preload()` can be used for the next room's model when models are introduced; Drei's loader hooks cache loaded assets by URL. Preload only the next room and important shared assets, not every large asset at startup.
-
-Keep the Canvas in a `"use client"` component; do not import R3F into `page.tsx` or `layout.tsx`. Next.js route-level `loading.tsx` is not a substitute for these local boundaries.
+Keep the Canvas in a `"use client"` component; do not import R3F into `page.tsx` or `layout.tsx`. Next.js route-level `loading.tsx` is not a substitute for the initial preload.
 
 Do not lazy-load every tiny component just because lazy loading exists. Three lightweight room components are cheap; images and 3D models are the likely expensive assets. Keep the initial code path simple and measure before splitting bundles.
 

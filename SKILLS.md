@@ -126,7 +126,7 @@ Asset rules:
 3. Add Vitest and test the loop/configuration.
 4. Add placeholder frames and wall text.
 5. Add content-driven image loading with local fallbacks.
-6. Add the next-room preloading after the active room becomes usable.
+6. Add the all-room intro preload with real progress before the first reveal.
 7. Add optimized custom textures and models.
 8. Enable `output: 'export'` and verify asset paths if the site is deployed as static files.
 9. Measure performance before considering optional effects or packages.

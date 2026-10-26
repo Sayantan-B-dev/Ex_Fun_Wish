@@ -59,30 +59,32 @@ Avoid pure white lighting and pure black shadows everywhere. Warm lights and coo
 
 ## 5. Room-by-room direction
 
-### Room 1 — Her Greatness
+### Room 1 — Homegirl HQ
 
 **Mood:** a small personal gallery at golden hour; meaningful, composed, quietly special.
 
 - Use a deeper blue-violet or muted teal background with warm wood and restrained brass accents.
 - Let one clear headline establish the chapter. Supporting wall text should be short.
 - Give the most meaningful photos the best positions and slightly more space.
+- Place ten cat figures on fixed floor spots around the edges; they wander without clipping the player, furniture, walls or each other, and must not crowd the table, bookcase or door. A nearby cat plays a short yipee and swaps to a short animated pet model that looks at the visitor when they click or tap it.
 - Use a warm key light as though sunlight is entering from outside the frame, plus soft cool fill to retain shadow detail.
 - Avoid a trophy-room cliché. The room should celebrate personality and memories, not feel corporate.
 
-Suggested door label: **“Continue to Her Birthday”**.
+Suggested door label: **“Continue to Birthday Girl”**.
 
 ### Room 2 — Happy Birthday
 
 **Mood:** a joyful, softly glowing celebration; brighter and more playful than Room 1.
 
 - Use coral, blush, peach, cream, and a small amount of gold.
-- Use balloons, ribbons, or confetti only if they stay low in count and do not obstruct wall content.
-- Make “Happy Birthday” the dominant text element.
+- Use a dozen loose balloons with different colours and gently moving strings. They drift slowly on all three axes with independent tilts and facings, and their strings trail against the air and wobble as they move. Aim at the balloon body to see a pop prompt; a click or a tap plays a pop, throws a short spark burst, respawns a balloon elsewhere, and raises a small HUD counter.
+- Scatter two hundred small bouncy balls across the floor in clearly varied sizes. Keep them low so the cake, table and wall text stay the focus.
+- Make �?oHappy Birthday�?? the dominant text element.
 - Use warmer light and slightly stronger highlights, but avoid blowing out pale walls or skin tones in photos.
 - Prefer a few deliberate decorations over a dense party asset pack.
-- The cake is the interactive centrepiece: `F` blows out the candles and cuts it into eight separated slices, a right-click eats a slice, and once the stand is empty a click summons a fresh cake. The profile counts whole cakes, not slices. Keep its prompt close to the cake and its feedback immediate.
+- The cake is the interactive centrepiece: one click lifts it toward the view, plays the nom-nom sound and fades it to zero before leaving the empty table. The table then plays the ta-da sound and summons a fresh cake. The profile counts whole cakes, and the random happy-emoji burst plays after the eat beat. Keep its prompt close to the cake and its feedback immediate.
 
-Suggested door label: **“Enter All Your Wishes”**.
+Suggested door label: **“Enter Make a Wish”**.
 
 ### Room 3 — All the Wishes
 
@@ -91,10 +93,11 @@ Suggested door label: **“Enter All Your Wishes”**.
 - Use lavender, soft blue, warm paper, and small golden light accents.
 - Treat wishes like notes or framed messages. Use clear typography and sufficient spacing.
 - Let the wall feel collected over time without making every item equally prominent.
+- Hang five soft cats above the furniture. They keep their original colours, drift through the air on all three axes, carry a soft glowing outline, and spin when the aimed ray crosses a small body hitbox, not the empty space around them. The oiia loop plays over the root music while they spin; looking away stops it.
 - Light the text and message surfaces evenly enough to remain readable.
 - The route back to Room 1 should still be obvious; this is a loop, not a dead end.
 
-Suggested door label: **“Begin Her Story Again”**.
+Suggested door label: **“Begin Homegirl HQ”**.
 
 ## 6. Lighting
 
@@ -141,6 +144,7 @@ Use art direction first, effects second.
 ## 10. Wall text and photographs
 
 - Keep the primary title large and short.
+- Start the front-wall title and intro near the left wall with clear padding, and keep their right edge well clear of the door and its trim.
 - Use smaller text only for captions, names, dates, and brief messages that remain readable at the intended resolution.
 - Long wishes can be placed on a framed note, a focused panel, or an accessible overlay rather than squeezed onto a wall.
 - Use the same reusable picture-frame component so replacing a photo does not alter the geometry.
@@ -156,22 +160,22 @@ Use art direction first, effects second.
 - Each room has one visible, obvious, clickable door.
 - The door's label must match the destination configured in the room data.
 - Make the interaction work with a pointer, touch, and keyboard. Include a visible hover/focus response.
-- Let the door swing on its hinge as the visitor enters, then use one short fade for the room change. Skip the hinge animation under reduced motion.
-- Keep viewer preferences (look sensitivity, WASD speed, field of view), the profile card and the short room message in one menu. It opens on first load and on `Esc`. Closing it leaves the room paused behind a centred “Click to interact” prompt: the browser refuses a fresh pointer lock requested from the same `Esc` press, so the click is the reliable way back in.
+- Let the door swing on its hinge as the visitor enters with the door sound, then use one short fade for the room change. Skip the hinge animation under reduced motion.
+- Keep viewer preferences (look sensitivity, WASD speed, field of view), the profile card and the short room message in one menu. It opens on first load and on `Esc`. Closing it leaves the room paused behind a centred “Click to interact” prompt: the browser refuses a fresh pointer lock requested from the same `Esc` press, so the click is the reliable way back in. A quiet walk loop overlays the root music only while the player's horizontal movement actually changes position, so walls and furniture do not produce footsteps.
 - Keep the next room title or destination visible enough to orient the visitor after the transition.
-- Do not make a long intro, animation, sound, or image load mandatory before users can continue.
+- Do not make a long, silent intro or image crawl mandatory before users can continue. The one intentional wait is the all-room preload; it must show real progress and reveal the room as soon as every asset and shader is warm.
 - Respect reduced-motion preferences by shortening or disabling non-essential movement.
 
-## 12. Intro and progressive reveal
+## 12. Intro and loading reveal
 
-The final loading/intro experience is a later milestone. When it is added:
+The intro is the one blocking wait, because it loads all three rooms before the first frame:
 
 1. Show the server-rendered HTML/CSS intro immediately.
-2. Initialise the client-only canvas and room shell without waiting for every texture.
-3. Reveal the first meaningful content as soon as its critical assets are ready.
-4. Continue loading decorative assets quietly and show frame placeholders when needed.
-5. Preload the next room's likely-needed content after the current room is interactive.
-6. Never show a fake percentage that implies exact progress if the app cannot measure it.
+2. Measure every asset with `HEAD` and preload all models, photos and only the opening music track through one shared module; fetch the next two tracks while the current one plays.
+3. Show a real byte percentage, completed assets, total assets and the current file.
+4. Cap oversized textures at runtime while keeping every authored map, then release replaced decoded originals.
+5. Compile shaders and paint a few frames behind the intro.
+6. Reveal the room once it is warm; door transitions never fetch assets again.
 
 Keep the HTML shell server-rendered by Next.js and the 3D layer client-only. A visitor should see an intentional background and loading state before the WebGL scene hydrates. Keep the intro as a separate, replaceable module. It must not become entangled with room geometry or room content.
 
@@ -220,14 +224,14 @@ src/app/page.tsx                  server component, hidden page heading, static 
        │         ├─ RoomShell     walls, floor, ceiling, trim, and lights
        │         ├─ WallText      local canvas texture, no remote font
        │         ├─ PictureFrame  photo loading, placeholder, hover captions
-       │         ├─ Cake          candle cake, slice eating, flame flicker
-       │         ├─ CakeBurst     emoji waves fired when a whole cake is eaten
-       │         ├─ Candle        shared lathed flame and wobble, used by both rooms
-       │         └─ Door          clickable 3D door, destination label, hinge swing
-       ├─ IntroOverlay            replaceable HTML intro, fades on first frame
+       │         ├─ Cake          pickup-and-eat beat, then cake respawn
+       │         ├─ CakeBurst     random happy-emoji waves after a cake is eaten
+       │         └─ Door          procedural glossy door, destination label, hinge swing
+       ├─ src/scene/assets.ts    one preload pass, real bytes, texture cap, caches
+       ├─ IntroOverlay            HTML intro and real asset progress until the scene is warm
        ├─ OptionsDialog           Esc menu: profile, settings (incl. FOV), controls
        ├─ PauseOverlay            paused prompt: blurred room, click to interact, menu shortcut
-       ├─ ProfileCard             camera-following model, name, aura, cakes eaten, menu
+       ├─ ProfileCard             camera-following model, name, date of birth, cakes eaten, menu
        └─ HTML overlay            header, progress, control hint, cake prompt, status
 
 src/content/rooms.ts              room data and navigation graph
@@ -236,8 +240,10 @@ src/tests/rooms.test.ts           loop, label, and placeholder checks
 
 **Data flow:** `content/rooms.ts` defines `greatness -> birthday -> wishes -> greatness` and each room's content. `SceneRoot` owns the active room. The door label is computed from the current room's `next` field, so the visible destination and the actual destination cannot drift. The 3D door and the HTML button call the same transition function.
 
-**Loading and failure:** the server renders the page shell. `SceneRoot` checks WebGL in the browser, then mounts the Canvas. If WebGL is missing, the page shows a plain HTML fallback. The door is reached in the room itself: click it, or walk close and press `E` once the prompt appears. The menu repeats which room the door leads to and is always one `Esc` away.
+**Loading and failure:** the server renders the page shell. `SceneRoot` checks WebGL in the browser, preloads every room through `scene/assets.ts` while the intro reports real progress, compiles shaders, then mounts the Canvas and reveals the room. If WebGL is missing, the page shows a plain HTML fallback. A failed model or photo costs one prop, never the room. The door is reached in the room itself: click it, or walk close and press `E` once the prompt appears. The menu repeats which room the door leads to and is always one `Esc` away.
 
-**Content changes:** copy, captions, palettes, text colours, photo paths, and destinations belong in `rooms.ts`, not in the room geometry. Frame layout lives in the room components; shared layout and materials belong in `components/`. Each frame may carry an `image` path served from `public/`; it loads through Drei's cached texture loader inside its own `Suspense` boundary, and keeps showing its flat placeholder colour while loading or if the file is missing. The demo files currently sit under `public/images/room*/`; real photos can live under `public/assets/rooms/` instead, as long as the path in `rooms.ts` matches.
+**Root music:** `content/music.ts` scans every audio file in `public/music` at build/start time and sorts it alphabetically; the page passes that playlist to the scene. `scene/assets.ts` downloads only the opening track during the intro and keeps a blob URL for each downloaded file; while a track plays, `scene/useMusic.ts` asks it for only the next two tracks. The same hook owns one persistent audio element so playback survives room changes and loops the playlist. Playback is wanted by default, with a retry on `canplay` and on the first pointer or key gesture because browsers block autoplay. `components/MusicControls.tsx` sits in the Esc menu footer and exposes previous, play/pause, next, mute, the current track, a seek timer and a volume slider. `components/OptionsDialog.tsx` passes those controls through from `SceneRoot`. `scene/useSfx.ts` owns the looping oiia track, the walking loop, and the pet, balloon-pop, cake-eating, cake-summon, book-opening and door effects; the oiia loop plays over the root music without interrupting it.
 
-**Checks:** `npm run test` covers the navigation loop, door labels, and photo paths; `npm run lint` and `npm run build` cover types, the client/server boundary, and static prerendering.
+**Content changes:** copy, captions, palettes, text colours, photo paths, and destinations belong in `rooms.ts`, not in the room geometry. Frame layout lives in the room components; shared layout and materials belong in `components/`. Each frame may carry an `image` path served from `public/`; it enters the shared preload pass, is downscaled before the room mounts, and keeps showing its flat placeholder colour if the file is missing. The demo files currently sit under `public/images/room*/`; real photos can live under `public/assets/rooms/` instead, as long as the path in `rooms.ts` matches.
+
+**Checks:** `npm run test` covers the navigation loop, door labels, photo paths, profile content, model references, the full music folder and interaction-sound paths; `npm run lint` and `npm run build` cover types, the client/server boundary, and static prerendering.

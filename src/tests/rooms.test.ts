@@ -9,6 +9,9 @@ import {
   getNextRoom,
   type RoomId,
 } from "../content/rooms";
+import { MODELS, MODEL_URLS } from "../content/models";
+import { getMusicTracks } from "../content/music";
+import { PROFILE } from "../content/profile";
 
 describe("room navigation", () => {
   it("lists every configured room exactly once", () => {
@@ -47,9 +50,9 @@ describe("room navigation", () => {
 
   it("shows the intended door copy for every room", () => {
     expect(ROOM_ORDER.map(getDoorLabel)).toEqual([
-      "Continue to Her Birthday",
-      "Enter All Your Wishes",
-      "Begin Her Story Again",
+      "Continue to Birthday Girl",
+      "Enter Make a Wish",
+      "Begin Homegirl HQ",
     ]);
   });
 
@@ -101,6 +104,64 @@ describe("room navigation", () => {
     }
   });
 
+  it("keeps every manifest model on disk and unique", () => {
+    const publicDir = resolve(process.cwd(), "public");
+
+    expect(new Set(MODEL_URLS).size).toBe(MODEL_URLS.length);
+    for (const url of MODEL_URLS) {
+      expect(existsSync(resolve(publicDir, url.slice(1)))).toBe(true);
+    }
+  });
+
+  it("uses the supplied profile details", () => {
+    expect(PROFILE).toEqual({
+      name: "Kajol Ghorami",
+      dateOfBirth: "25/08/2004",
+    });
+  });
+
+  it("plays every file in the music folder in alphabetical order", () => {
+    const musicDir = resolve(process.cwd(), "public", "music");
+    const tracks = getMusicTracks();
+    const files = readdirSync(musicDir, { withFileTypes: true })
+      .filter(
+        (entry) =>
+          entry.isFile() && /\.(mp3|ogg|wav|m4a|aac|flac)$/i.test(entry.name),
+      )
+      .map((entry) => `/music/${encodeURIComponent(entry.name)}`)
+      .sort((first, second) =>
+        first.localeCompare(second, undefined, {
+          numeric: true,
+          sensitivity: "base",
+        }),
+      );
+
+    expect(tracks.map((track) => track.url)).toEqual(files);
+    expect(tracks.every((track) => track.title.length > 0)).toBe(true);
+    for (const track of tracks) {
+      expect(
+        existsSync(resolve(process.cwd(), "public", decodeURIComponent(track.url.slice(1)))),
+      ).toBe(true);
+    }
+  });
+
+  it("keeps the interaction sounds on disk", () => {
+    const publicDir = resolve(process.cwd(), "public");
+
+    for (const file of [
+      "sfx/oiia-oiia-sound.mp3",
+      "sfx/pop_7e9Is8L.mp3",
+      "sfx/chikns-cute-yipee.mp3",
+      "sfx/cs2-walking-sfx.mp3",
+      "sfx/nom-nom-nom_gPJiWn4.mp3",
+      "sfx/fnaf-4-door-opening.mp3",
+      "sfx/book-opening.mp3",
+      "sfx/ta-da_yrvBrlS.mp3",
+    ]) {
+      expect(existsSync(resolve(publicDir, file))).toBe(true);
+    }
+  });
+
   it("serves a downscaled wall texture for every room", () => {
     const publicDir = resolve(process.cwd(), "public");
 
@@ -108,6 +169,15 @@ describe("room navigation", () => {
       const texture = ROOMS[id].wallTexture;
       expect(texture.startsWith("/wall-textures/")).toBe(true);
       expect(existsSync(resolve(publicDir, texture.slice(1)))).toBe(true);
+    }
+  });
+
+  it("gives every room a different space backdrop", () => {
+    const spaces = ROOM_ORDER.map((id) => ROOMS[id].space);
+
+    expect(new Set(spaces).size).toBe(ROOM_ORDER.length);
+    for (const space of spaces) {
+      expect(MODELS[space]).toMatch(/^\/modles\/space[123]\.glb$/);
     }
   });
 
