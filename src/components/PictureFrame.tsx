@@ -1,10 +1,8 @@
 "use client";
 
-import { useTexture } from "@react-three/drei";
 import { useThree } from "@react-three/fiber";
 import {
   Component,
-  Suspense,
   useEffect,
   useMemo,
   useRef,
@@ -16,10 +14,11 @@ import {
   PlaneGeometry,
   SRGBColorSpace,
   Vector3,
-  type Texture,
 } from "three";
 import { Model } from "./Model";
 import { WallText } from "./WallText";
+import { getImageTexture } from "@/scene/assets";
+import { MODELS } from "@/content/models";
 
 type PictureFrameProps = {
   position: [number, number, number];
@@ -35,7 +34,7 @@ const CAPTION_RANGE = 4.2;
 // A drag across the frame (touch look) should not toggle the caption.
 const TAP_TOLERANCE = 6;
 
-const FRAME_MODEL = "/modles/frame_1default.glb";
+const FRAME_MODEL = MODELS.frame;
 
 /**
  * Neighbouring frames butt up against each other on the gallery wall. Fading
@@ -94,13 +93,6 @@ class PhotoBoundary extends Component<PhotoBoundaryProps, { failed: boolean }> {
   }
 }
 
-function preparePhotoTexture(texture: Texture) {
-  // TextureLoader leaves colour space unset; photos are colour data.
-  texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 8;
-  texture.needsUpdate = true;
-}
-
 function FramePhoto({
   url,
   width,
@@ -110,7 +102,7 @@ function FramePhoto({
   width: number;
   height: number;
 }) {
-  const texture = useTexture(url, preparePhotoTexture);
+  const texture = getImageTexture(url);
 
   // Cover-fit through UVs so the shared loader texture is never mutated and
   // the photo fills the opening instead of stretching.
@@ -205,7 +197,7 @@ export function PictureFrame({
   };
 
   const showCaption = Boolean(caption) && near && (hovered || pinned);
-  const captionHeight = height * 0.32;
+  const captionHeight = height * 0.4;
   const mouldingWidth = width + 0.3;
   const mouldingHeight = height + 0.3;
 
@@ -218,7 +210,7 @@ export function PictureFrame({
         fit="height"
         size={mouldingHeight}
         stretch={[mouldingWidth / (0.88 * (mouldingHeight / 0.605)), 1, 1]}
-        paint={trim}
+        tint={trim}
         position={[0, -mouldingHeight / 2, -0.03]}
         shadows={false}
       />
@@ -246,9 +238,7 @@ export function PictureFrame({
 
       {image ? (
         <PhotoBoundary>
-          <Suspense fallback={null}>
-            <FramePhoto url={image} width={width} height={height} />
-          </Suspense>
+          <FramePhoto url={image} width={width} height={height} />
         </PhotoBoundary>
       ) : (
         <mesh position={[0, 0, 0.078]}>
@@ -257,7 +247,10 @@ export function PictureFrame({
         </mesh>
       )}
 
-      <group position={[0, -height / 2 + captionHeight / 2, 0]}>
+      <group
+        position={[0, -height / 2 + captionHeight / 2, 0]}
+        visible={showCaption}
+      >
         <mesh position={[0, 0, 0.086]}>
           <planeGeometry args={[width, captionHeight]} />
           <meshBasicMaterial
@@ -271,8 +264,8 @@ export function PictureFrame({
         <WallText
           text={caption ?? ""}
           position={[0, 0, 0.088]}
-          size={[width * 0.9, height * 0.2]}
-          fontSize={24}
+          size={[width * 0.94, height * 0.34]}
+          fontSize={84}
           fontWeight={500}
           color="#f6ebdd"
           opacity={showCaption ? 0.96 : 0}

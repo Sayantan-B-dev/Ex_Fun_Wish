@@ -1,3 +1,5 @@
+import type { SpaceId } from "./models";
+
 export type RoomId = "greatness" | "birthday" | "wishes";
 
 export type RoomPalette = {
@@ -23,21 +25,13 @@ export type FrameContent = {
 };
 
 export type WindowSpec = {
-  model: string;
   /** World size of the window and the hole cut for it in the side wall. */
   width: number;
   height: number;
-  /** Depth of the model at that height, so it can be seated in the wall. */
+  /** Depth of the window frame, so it can be seated in the wall. */
   depth: number;
   /** Height of the opening's bottom edge. */
   sill: number;
-  /**
-   * Extra yaw for a model whose pane does not face +Z, which is the axis the
-   * shell mounts windows on. A quarter turn per misplaced axis, in radians.
-   */
-  yaw?: number;
-  /** Regex source for decorative pieces to drop, e.g. over-dense trim. */
-  hide?: string;
 };
 
 export type NoteContent = {
@@ -61,6 +55,8 @@ export type RoomContent = {
   wallTexture: WallTexture;
   /** Each room repeats one window model on both side walls. */
   window: WindowSpec;
+  /** The space backdrop that spins behind this room. */
+  space: SpaceId;
   frames: readonly FrameContent[];
   /** Sticky notes on the room's table; each opens into a card. */
   notes: readonly NoteContent[];
@@ -78,11 +74,11 @@ export const ROOMS: Record<RoomId, RoomContent> = {
   greatness: {
     id: "greatness",
     eyebrow: "Room one",
-    title: "Her Greatness",
-    intro: "A placeholder gallery for photos, memories, and qualities.",
+    title: "Homegirl HQ",
+    intro: "Gossip, goofing around, and a healthy amount of roasting.",
     next: "birthday",
     doorLead: "Continue to",
-    arrivalTitle: "Her Story Again",
+    arrivalTitle: "Homegirl HQ",
     palette: {
       wall: "#efe2cf",
       wallAccent: "#c9a37a",
@@ -94,12 +90,12 @@ export const ROOMS: Record<RoomId, RoomContent> = {
     },
     wallTexture: "/wall-textures/room1.jpg",
     window: {
-      model: "/modles/window 1.glb",
-      width: 2.28,
+      width: 2,
       height: 1.5,
       depth: 0.22,
       sill: 0.95,
     },
+    space: "space1",
     frames: [
       {
         id: "greatness-01",
@@ -123,20 +119,20 @@ export const ROOMS: Record<RoomId, RoomContent> = {
     notes: [
       {
         id: "greatness-note-1",
-        label: "Happy birthday",
+        label: "For my homegirl",
         message:
-          "Replace this note with a real message. Read it on the table with F.",
+          "Thanks for the gossip, the goofing around, and the roasts I definitely earned. Click this note on the table to read it.",
       },
     ],
   },
   birthday: {
     id: "birthday",
     eyebrow: "Room two",
-    title: "Happy Birthday",
-    intro: "A placeholder celebration ready for real birthday photos.",
+    title: "Birthday Girl",
+    intro: "Another year of gossip, goofing around, and roasting each other.",
     next: "wishes",
     doorLead: "Enter",
-    arrivalTitle: "Her Birthday",
+    arrivalTitle: "Birthday Girl",
     palette: {
       wall: "#f7d9cd",
       wallAccent: "#e39a94",
@@ -148,18 +144,12 @@ export const ROOMS: Record<RoomId, RoomContent> = {
     },
     wallTexture: "/wall-textures/room1.jpg",
     window: {
-      // This file is authored across the Z axis, so it needs a quarter turn
-      // before the shell can seat it in the side wall like the other windows.
-      model: "/modles/window2.glb",
-      width: 1.5,
-      height: 1.85,
+      width: 2,
+      height: 1.5,
       depth: 0.19,
       sill: 0.95,
-      yaw: -Math.PI / 2,
-      // The six curtain rings are 77k of this file's 220k triangles for a few
-      // centimetres of trim; dropping them keeps the rod and curtains.
-      hide: "Ring",
     },
+    space: "space2",
     frames: [
       {
         id: "birthday-01",
@@ -179,11 +169,11 @@ export const ROOMS: Record<RoomId, RoomContent> = {
   wishes: {
     id: "wishes",
     eyebrow: "Room three",
-    title: "All the Wishes",
-    intro: "Placeholder notes for the messages and wishes still to come.",
+    title: "Make a Wish",
+    intro: "A few notes for the year ahead, from your homeboy.",
     next: "greatness",
     doorLead: "Begin",
-    arrivalTitle: "All Your Wishes",
+    arrivalTitle: "Make a Wish",
     palette: {
       wall: "#e6dff2",
       wallAccent: "#a99ac9",
@@ -195,12 +185,12 @@ export const ROOMS: Record<RoomId, RoomContent> = {
     },
     wallTexture: "/wall-textures/room1.jpg",
     window: {
-      model: "/modles/window_3.glb",
-      width: 1.87,
-      height: 1.4,
+      width: 2,
+      height: 1.5,
       depth: 0.2,
       sill: 0.95,
     },
+    space: "space3",
     frames: [
       {
         id: "wishes-01",
@@ -224,19 +214,21 @@ export const ROOMS: Record<RoomId, RoomContent> = {
     notes: [
       {
         id: "wishes-note-1",
-        label: "Make a wish",
+        label: "One wish",
         message:
-          "Replace this note with a real wish. Open it on the table with F.",
+          "More good days, more inside jokes, and a lot less nonsense. Click this note to open it.",
       },
       {
         id: "wishes-note-2",
         label: "A birthday note",
-        message: "Placeholder birthday note waiting for its real message.",
+        message:
+          "Happy birthday. I hope this year is kind to you and that we keep finding things to laugh about.",
       },
       {
         id: "wishes-note-3",
-        label: "One more wish",
-        message: "Placeholder wish waiting for its real message.",
+        label: "Next year's wish",
+        message:
+          "Same deal next year: gossip, goofing around, and you roasting me for no reason.",
       },
     ],
   },

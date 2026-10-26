@@ -1,26 +1,31 @@
 "use client";
 
-import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import {
-  Suspense,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import {
   BoxGeometry,
+  BufferGeometry,
+  DoubleSide,
+  Float32BufferAttribute,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
+  Points,
   RepeatWrapping,
   SRGBColorSpace,
-  TextureLoader,
+  Vector3,
   type Group,
+  type Object3D,
   type Texture,
 } from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { RoomPalette, WindowSpec } from "@/content/rooms";
+import { MODELS, type SpaceId } from "@/content/models";
+import {
+  getImageTexture,
+  getModelScene,
+  getPreparedModel,
+} from "@/scene/assets";
 import { Model } from "./Model";
 
 export const ROOM_DIMENSIONS = {
@@ -54,98 +59,141 @@ const RAILING_REPEATS = [-3.675, -1.225, 1.225, 3.675] as const;
 /** One plaster tile covers this many metres, on every panel and in every room. */
 const PLASTER_TILE = 2.6;
 
-const FLOOR_MODEL = "/modles/floor.glb";
-const SPACE_MODEL = "/modles/space.glb";
-const RAILING_MODEL = "/modles/railing_01.glb";
-
 const SPACE_SIZE = 280;
-/** The starfield orbits the room on this radius, in metres. */
-const STARFIELD_ORBIT = 22;
-const STARFIELD_ORBIT_SPEED = 0.06;
-const STARFIELD_SPIN_SPEED = 0.05;
+/** A visible, continuous drift: the stars are the only ambient motion left. */
+const STARFIELD_SPIN_SPEED = 0.14;
+/**
+ * The point cloud is cleared in a cylinder around the room. Its radius covers
+ * the room's diagonal, so no point can swing through a wall as the sky turns.
+ */
+const SPACE_CLEAR_RADIUS = 8.7;
+const SPACE_CLEAR_BOTTOM = -1.5;
+const SPACE_CLEAR_TOP = ROOM_DIMENSIONS.height + 2.5;
+
+/** Drop the points that would sit inside the room, keeping the rest of the cloud. */
+function clearPointsInsideRoom(model: Object3D) {
+  model.updateMatrixWorld(true);
+  const world = new Vector3();
+
+  model.traverse((node) => {
+    const points = node as Points;
+    if (!points.isPoints) return;
+
+    const source = points.geometry;
+    const position = source.getAttribute("position");
+    if (!position) return;
+
+    const color = source.getAttribute("color");
+    const positions: number[] = [];
+    const colors: number[] = [];
+
+    for (let index = 0; index < position.count; index += 1) {
+      world
+        .fromBufferAttribute(position, index)
+        .applyMatrix4(points.matrixWorld);
+
+      const inside =
+        world.y > SPACE_CLEAR_BOTTOM &&
+        world.y < SPACE_CLEAR_TOP &&
+        Math.hypot(world.x, world.z) < SPACE_CLEAR_RADIUS;
+      if (inside) continue;
+
+      positions.push(
+        position.getX(index),
+        position.getY(index),
+        position.getZ(index),
+      );
+      if (color) {
+        for (let channel = 0; channel < color.itemSize; channel += 1) {
+          colors.push(color.getComponent(index, channel));
+        }
+      }
+    }
+
+    const geometry = new BufferGeometry();
+    geometry.setAttribute(
+      "position",
+      new Float32BufferAttribute(positions, 3),
+    );
+    if (color) {
+      geometry.setAttribute(
+        "color",
+        new Float32BufferAttribute(colors, color.itemSize),
+      );
+    }
+    geometry.computeBoundingSphere();
+    points.geometry = geometry;
+  });
+}
 
 /**
- * The starfield moves in a circle around the room while spinning on its own
- * axis. Spinning alone reads as still, because a star sphere is close to
- * symmetrical; the orbit is what the eye catches through a window.
+ * Each room gets its own space. The point cloud is trimmed around the room;
+ * the skybox exports already surround it from a distance. All three turn on
+ * their own axis, without a reduced-motion branch: this is slow ambient
+ * scenery, and stopping it made the room look frozen.
  */
-function Starfield() {
+function Starfield({ space }: { space: SpaceId }) {
   const groupRef = useRef<Group>(null);
-  const reduceMotion = useRef(false);
+  const backdrop = useMemo(() => {
+    const model = getPreparedModel(MODELS[space], {
+      size: SPACE_SIZE,
+      fit: "height",
+      shadows: false,
+    });
 
-  useEffect(() => {
-    reduceMotion.current = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-  }, []);
+    model.position.y -= SPACE_SIZE / 2;
+    if (space === "space1") clearPointsInsideRoom(model);
+    return model;
+  }, [space]);
 
-  useFrame(({ clock }) => {
+  useFrame((_, delta) => {
     const group = groupRef.current;
-    if (!group || reduceMotion.current) return;
+    if (!group) return;
 
-    const time = clock.elapsedTime;
-    const angle = time * STARFIELD_ORBIT_SPEED;
-    group.position.set(
-      Math.cos(angle) * STARFIELD_ORBIT,
-      0,
-      Math.sin(angle) * STARFIELD_ORBIT,
-    );
-    group.rotation.y = time * STARFIELD_SPIN_SPEED;
+    group.rotation.y += Math.min(delta, 0.05) * STARFIELD_SPIN_SPEED;
   });
 
   return (
     <group ref={groupRef}>
-      <Model
-        url={SPACE_MODEL}
-        fit="height"
-        size={SPACE_SIZE}
-        position={[0, -SPACE_SIZE / 2, 0]}
-        shadows={false}
-      />
+      <primitive object={backdrop} dispose={null} />
     </group>
   );
 }
-
-/** Everything the shell alone needs, so a room can warm them up early. */
-export const SHELL_MODELS = [
-  FLOOR_MODEL,
-  "/modles/rug.glb",
-  "/modles/ceiling_tiles_texture.glb",
-  "/modles/ceiling_lamp_-_11mb.glb",
-  SPACE_MODEL,
-  RAILING_MODEL,
-];
 
 type RoomShellProps = {
   palette: RoomPalette;
   wallTexture: string;
   window: WindowSpec;
+  space: SpaceId;
   children: ReactNode;
 };
 
 /**
- * The floor asset ships with a degenerate index buffer, so only its tiled
- * texture survives: the room builds its own plane and repeats that map.
+ * The floor asset's index buffer cannot be used, so only its tiled texture
+ * survives: the room builds its own plane and repeats that map.
  */
 function TiledFloor({ fallback }: { fallback: string }) {
-  const { scene } = useGLTF(FLOOR_MODEL);
-
   const material = useMemo(() => {
     let map: Texture | null = null;
 
-    scene.traverse((node) => {
-      const mesh = node as Mesh;
-      if (map || !mesh.isMesh) return;
+    try {
+      getModelScene(MODELS.floor).traverse((node) => {
+        const mesh = node as Mesh;
+        if (map || !mesh.isMesh) return;
 
-      const source = (mesh.material as MeshStandardMaterial).map;
-      if (!source) return;
+        const source = (mesh.material as MeshStandardMaterial).map;
+        if (!source) return;
 
-      map = source.clone();
-      map.wrapS = RepeatWrapping;
-      map.wrapT = RepeatWrapping;
-      map.repeat.set(6, 7);
-      map.needsUpdate = true;
-    });
+        map = source.clone();
+        map.wrapS = RepeatWrapping;
+        map.wrapT = RepeatWrapping;
+        map.repeat.set(6, 7);
+        map.anisotropy = 1;
+        map.needsUpdate = true;
+      });
+    } catch {
+      map = null;
+    }
 
     return new MeshStandardMaterial({
       map,
@@ -153,7 +201,15 @@ function TiledFloor({ fallback }: { fallback: string }) {
       roughness: 0.82,
       metalness: 0,
     });
-  }, [scene, fallback]);
+  }, [fallback]);
+
+  useEffect(
+    () => () => {
+      material.map?.dispose();
+      material.dispose();
+    },
+    [material],
+  );
 
   return (
     <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow material={material}>
@@ -162,33 +218,21 @@ function TiledFloor({ fallback }: { fallback: string }) {
   );
 }
 
-/**
- * Plaster walls load after the room is already visible: the walls render with
- * the flat palette colour and take the map as soon as the photo arrives.
- */
+/** The wall map is preloaded with everything else, so no state or loader here. */
 function usePlasterTexture(url: string) {
-  const [texture, setTexture] = useState<Texture | null>(null);
-
-  useEffect(() => {
-    let active = true;
-
-    new TextureLoader().load(url, (loaded) => {
-      if (!active) return;
-
-      loaded.wrapS = RepeatWrapping;
-      loaded.wrapT = RepeatWrapping;
-      loaded.repeat.set(1, 1);
-      loaded.colorSpace = SRGBColorSpace;
-      loaded.needsUpdate = true;
-      setTexture(loaded);
-    });
-
-    return () => {
-      active = false;
-    };
+  return useMemo(() => {
+    try {
+      const texture = getImageTexture(url);
+      texture.wrapS = RepeatWrapping;
+      texture.wrapT = RepeatWrapping;
+      texture.repeat.set(1, 1);
+      texture.colorSpace = SRGBColorSpace;
+      texture.needsUpdate = true;
+      return texture;
+    } catch {
+      return null;
+    }
   }, [url]);
-
-  return texture;
 }
 
 type PlasterProps = {
@@ -310,13 +354,61 @@ function sideWallPanels(window: WindowSpec): WallPanel[] {
   ];
 }
 
+/**
+ * A handful of boxes merged into one draw preserves the window silhouette at a
+ * fraction of the geometry and texture cost of a custom window export.
+ */
+function useWindowGeometry(window: WindowSpec) {
+  return useMemo(() => {
+    const { width, height, depth } = window;
+    const frame = Math.min(0.075, width * 0.06);
+    const bars = Math.max(0.026, width * 0.025);
+    const parts: BufferGeometry[] = [];
+
+    const add = (
+      w: number,
+      h: number,
+      d: number,
+      x: number,
+      y: number,
+      z = 0,
+    ) => {
+      const box = new BoxGeometry(w, h, d);
+      box.translate(x, y, z);
+      parts.push(box);
+    };
+
+    add(width, frame, depth, 0, frame / 2);
+    add(width, frame, depth, 0, height - frame / 2);
+    add(frame, height - frame * 2, depth, -width / 2 + frame / 2, height / 2);
+    add(frame, height - frame * 2, depth, width / 2 - frame / 2, height / 2);
+
+    add(bars, height - frame * 2, depth * 0.55, 0, height / 2);
+    add(width - frame * 2, bars, depth * 0.55, 0, height * 0.52);
+
+    add(width + 0.14, 0.06, depth * 1.7, 0, -0.03, depth * 0.2);
+
+    const geometry = mergeGeometries(parts, false);
+    for (const part of parts) part.dispose();
+
+    if (!geometry) return new BoxGeometry(width, height, depth);
+
+    geometry.computeBoundingSphere();
+    return geometry;
+  }, [window]);
+}
+
 export function RoomShell({
   palette,
   wallTexture,
   window,
+  space,
   children,
 }: RoomShellProps) {
   const wallMap = usePlasterTexture(wallTexture);
+  const windowGeometry = useWindowGeometry(window);
+
+  useEffect(() => () => windowGeometry.dispose(), [windowGeometry]);
 
   const trimMaterial = useMemo(
     () =>
@@ -343,24 +435,34 @@ export function RoomShell({
 
   useEffect(() => () => wallMaterial.dispose(), [wallMaterial]);
 
+  const glassMaterial = useMemo(
+    () =>
+      new MeshBasicMaterial({
+        color: palette.light,
+        transparent: true,
+        opacity: 0.13,
+        depthWrite: false,
+        side: DoubleSide,
+      }),
+    [palette.light],
+  );
+
+  useEffect(() => () => glassMaterial.dispose(), [glassMaterial]);
+
   const panels = useMemo(() => sideWallPanels(window), [window]);
-  const windowX = SIDE_WALL_INNER_X - WINDOW_PROTRUDE + window.depth / 2;
+  const windowX = HALF_WIDTH - WINDOW_PROTRUDE;
 
   return (
     <>
       <color attach="background" args={["#05040a"]} />
 
-      {/* The room floats inside one large starfield, so every opening reveals
-          the same sky from a different angle. */}
-      <Starfield />
+      {/* The room floats inside one space, so every opening reveals the same
+          sky from a different angle. */}
+      <Starfield space={space} />
 
-      {/* One soft top light is the source for the whole room, so every surface
-          reads the same way and no corner falls into a dark pocket. */}
-      <ambientLight color={palette.light} intensity={0.58} />
-      <hemisphereLight
-        args={[palette.light, palette.floor, 0.55]}
-        position={[0, ROOM_DIMENSIONS.height, 0]}
-      />
+      {/* A soft top light is the source for the whole room. Drop the extra
+          hemisphere pass: ambient + directional + pendant is enough. */}
+      <ambientLight color={palette.light} intensity={0.66} />
       <directionalLight
         position={[0, 6.5, 0.8]}
         color={palette.light}
@@ -369,28 +471,15 @@ export function RoomShell({
       <pointLight
         position={[0, 3.3, 0.3]}
         color={palette.light}
-        intensity={7}
+        intensity={6}
         distance={18}
         decay={1.5}
       />
 
-      <Suspense
-        fallback={
-          <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-            <planeGeometry args={[ROOM_DIMENSIONS.width, ROOM_DIMENSIONS.depth]} />
-            <meshStandardMaterial
-              color={palette.floor}
-              roughness={0.72}
-              metalness={0.04}
-            />
-          </mesh>
-        }
-      >
-        <TiledFloor fallback={palette.floor} />
-      </Suspense>
+      <TiledFloor fallback={palette.floor} />
 
       <Model
-        url="/modles/rug.glb"
+        url={MODELS.rug}
         fit="width"
         size={4.4}
         position={[0, 0.006, 0.2]}
@@ -414,24 +503,21 @@ export function RoomShell({
         </group>
       ))}
 
-      {/* Both walls carry the same window, mirrored, seated in the hole. */}
+      {/* Both walls carry the same simple window, mirrored, seated in the hole. */}
       {[-1, 1].map((side) =>
         WINDOW_Z.map((z) => (
-          <Model
+          <group
             key={`${side}-${z}`}
-            url={window.model}
-            fit="height"
-            size={window.height}
             position={[side * windowX, window.sill, z]}
-            rotation={[
-              0,
-              (side > 0 ? -Math.PI / 2 : Math.PI / 2) + (window.yaw ?? 0),
-              0,
-            ]}
-            hide={window.hide ? new RegExp(window.hide) : undefined}
-            merge
-            shadows={false}
-          />
+            rotation={[0, side > 0 ? -Math.PI / 2 : Math.PI / 2, 0]}
+          >
+            <mesh geometry={windowGeometry} material={trimMaterial} />
+            <mesh position={[0, window.height / 2, 0]} material={glassMaterial}>
+              <planeGeometry
+                args={[window.width - 0.16, window.height - 0.16]}
+              />
+            </mesh>
+          </group>
         )),
       )}
 
@@ -483,7 +569,7 @@ export function RoomShell({
       {RAILING_REPEATS.map((x) => (
         <Model
           key={x}
-          url={RAILING_MODEL}
+          url={MODELS.railing}
           fit="width"
           size={2.45}
           position={[x, 0, HALF_DEPTH - 0.2]}
@@ -498,7 +584,7 @@ export function RoomShell({
 
       {/* A tiled inset and a linear pendant carry the ceiling without more lights. */}
       <Model
-        url="/modles/ceiling_tiles_texture.glb"
+        url={MODELS.ceilingTiles}
         fit="width"
         size={ROOM_DIMENSIONS.width}
         stretch={[1, 1, 2.4]}
@@ -508,7 +594,7 @@ export function RoomShell({
       />
 
       <Model
-        url="/modles/ceiling_lamp_-_11mb.glb"
+        url={MODELS.ceilingLamp}
         fit="width"
         size={3.4}
         position={[0, 3.5, 0.4]}

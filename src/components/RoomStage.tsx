@@ -4,8 +4,16 @@ import type { ReactNode } from "react";
 import type { NoteContent, RoomContent } from "@/content/rooms";
 import type { CakeControl } from "./Cake";
 import { Door } from "./Door";
-import { BACK_WALL_INNER_Z, RoomShell } from "./RoomShell";
+import {
+  BACK_WALL_INNER_Z,
+  ROOM_DIMENSIONS,
+  RoomShell,
+} from "./RoomShell";
 import { WallText } from "./WallText";
+
+const TEXT_PADDING_LEFT = 0.55;
+const TEXT_WIDTH = 5.8;
+const TEXT_X = -ROOM_DIMENSIONS.width / 2 + TEXT_PADDING_LEFT + TEXT_WIDTH / 2;
 
 export type RoomViewProps = {
   room: RoomContent;
@@ -16,6 +24,10 @@ export type RoomViewProps = {
   opening?: boolean;
   /** Only the birthday room renders a cake, but the shared props stay uniform. */
   cake?: CakeControl;
+  paused?: boolean;
+  onPetCat?: () => void;
+  onCatLookChange?: (active: boolean) => void;
+  onBalloonPop?: () => void;
 };
 
 // The stage places the door and the wall copy; the notes are read by the room
@@ -36,17 +48,19 @@ export function RoomStage({
       palette={room.palette}
       wallTexture={room.wallTexture}
       window={room.window}
+      space={room.space}
     >
       <WallText
         text={room.title}
-        position={[0, 3.82, BACK_WALL_INNER_Z + 0.02]}
-        size={[5.6, 1.0]}
-        fontSize={108}
+        position={[TEXT_X, 3.72, BACK_WALL_INNER_Z + 0.02]}
+        size={[TEXT_WIDTH, 0.9]}
+        fontSize={100}
         fontWeight={700}
         color={room.palette.text}
+        align="left"
       />
 
-      <mesh position={[0, 3.28, BACK_WALL_INNER_Z + 0.015]}>
+      <mesh position={[TEXT_X - 1.7, 3.19, BACK_WALL_INNER_Z + 0.015]}>
         <planeGeometry args={[2.4, 0.025]} />
         <meshBasicMaterial
           color={room.palette.wallAccent}
@@ -57,12 +71,13 @@ export function RoomStage({
 
       <WallText
         text={room.intro}
-        position={[0, 2.92, BACK_WALL_INNER_Z + 0.02]}
-        size={[4.2, 0.7]}
-        fontSize={50}
+        position={[TEXT_X, 2.85, BACK_WALL_INNER_Z + 0.02]}
+        size={[TEXT_WIDTH, 0.68]}
+        fontSize={46}
         fontWeight={700}
         color={room.palette.text}
         opacity={0.95}
+        align="left"
       />
 
       {children}

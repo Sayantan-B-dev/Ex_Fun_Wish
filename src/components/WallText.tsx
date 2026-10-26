@@ -14,6 +14,7 @@ type WallTextProps = {
   color?: string;
   opacity?: number;
   fontFamily?: string;
+  align?: "left" | "center";
 };
 
 const TEXTURE_WIDTH = 1024;
@@ -52,6 +53,7 @@ export function WallText({
   color = "#f6ebdd",
   opacity = 1,
   fontFamily = '"Montenegrin Gothic One", serif',
+  align = "center",
 }: WallTextProps) {
   const [width, height] = size;
   const [texture, setTexture] = useState<CanvasTexture | null>(null);
@@ -75,7 +77,7 @@ export function WallText({
 
       context.clearRect(0, 0, canvas.width, canvas.height);
       context.fillStyle = color;
-      context.textAlign = "center";
+      context.textAlign = align;
       context.textBaseline = "middle";
       context.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
 
@@ -92,9 +94,11 @@ export function WallText({
       );
       const lineHeight = fontSize * 1.18;
       const startY = canvas.height / 2 - ((lines.length - 1) * lineHeight) / 2;
+      const textX =
+        align === "left" ? HORIZONTAL_PADDING : canvas.width / 2;
 
       lines.forEach((line, index) => {
-        context.fillText(line, canvas.width / 2, startY + index * lineHeight);
+        context.fillText(line, textX, startY + index * lineHeight);
       });
 
       const nextTexture = new CanvasTexture(canvas);
@@ -120,7 +124,7 @@ export function WallText({
       cancelled = true;
       drawn?.dispose();
     };
-  }, [text, width, height, fontSize, fontWeight, color, fontFamily]);
+  }, [text, width, height, fontSize, fontWeight, color, fontFamily, align]);
 
   // A plane without its texture would render as a solid white block.
   if (!texture) return null;
