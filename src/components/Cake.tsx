@@ -1,8 +1,14 @@
 "use client";
 
-import { Html } from "@react-three/drei";
+import { Html, useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   ExtrudeGeometry,
   Shape,
@@ -11,8 +17,18 @@ import {
 } from "three";
 import { CakeBurst } from "./CakeBurst";
 import { Candle } from "./Candle";
+import { prepareModel } from "./Model";
+import { sliceCake } from "./cakeSlices";
 
 export const SLICE_COUNT = 8;
+
+/** The cake model and the cake table it stands on, shared with the birthday room. */
+export const CAKE_MODEL = "/modles/cake.glb";
+export const CAKE_TABLE_MODEL = "/modles/cake table.glb";
+export const CAKE_X = -3.55;
+export const CAKE_Z = -2.9;
+export const CAKE_TABLE_HEIGHT = 0.87;
+const CAKE_WIDTH = 0.72;
 
 /** The candles burn, then one press of F cuts the cake into slices. */
 export type CakeStage = "lit" | "cut";
@@ -30,26 +46,18 @@ export type CakeControl = {
 
 type CakeProps = {
   cake: CakeControl;
-  trim: string;
   accent: string;
 };
 
-const CAKE_X = -3.55;
-const CAKE_Z = -2.9;
-const PEDESTAL_TOP = 0.87;
-const SLICE_RADIUS = 0.4;
-const SLICE_HEIGHT = 0.18;
-const CANDLE_Y = PEDESTAL_TOP + SLICE_HEIGHT;
 const INTERACT_RANGE = 3.2;
 const INTERACT_AIM_THRESHOLD = 0.86;
-/** How far each cut slice slides outward, so the cuts read at a glance. */
-const SLICE_GAP = 0.05;
-
-const CANDLE_OFFSETS: [number, number][] = [
-  [0.16, 0],
-  [-0.08, 0.14],
-  [-0.08, -0.14],
-];
+/**
+ * The cake keeps the model's shape while it is eaten: the wedges stay exactly
+ * where the model had them, so only the slices that are actually gone leave a
+ * gap. A spread-out ring of slices read as a second cake under the first.
+ */
+const SLICE_GAP = 0;
+const CANDLE_COUNT = 3;
 
 function sliceShape(radius: number) {
   const shape = new Shape();
@@ -66,7 +74,137 @@ function sliceShape(radius: number) {
   return shape;
 }
 
-export function Cake({ cake, trim, accent }: CakeProps) {
+type CakeBodyProps = {
+  stage: CakeStage;
+  remaining: readonly number[];
+  onEat: (slice: number) => void;
+};
+
+/**
+ * The cake is a real model, so its slices are cut out of the loaded geometry.
+ * A solid wedge of sponge sits behind each shell piece: the model's cut faces
+ * are open, and this keeps them from reading as hollow.
+ */
+function CakeBody({ stage, remaining, onEat }: CakeBodyProps) {
+  const { scene } = useGLTF(CAKE_MODEL);
+  const [hoveredSlice, setHoveredSlice] = useState<number | null>(null);
+
+  const prepared = useMemo(
+    () => prepareModel(scene, { size: CAKE_WIDTH, fit: "width" }),
+    [scene],
+  );
+
+  const sliced = useMemo(() => sliceCake(prepared, SLICE_COUNT), [prepared]);
+
+  const fillingGeometry = useMemo(() => {
+    if (!sliced) return null;
+    const { radius, bottom, top: fillingTop } = sliced.filling;
+    const geometry = new ExtrudeGeometry(sliceShape(radius), {
+      depth: Math.max(fillingTop - bottom, 0.05),
+      bevelEnabled: false,
+      curveSegments: 14,
+    });
+    geometry.rotateX(-Math.PI / 2);
+    return geometry;
+  }, [sliced]);
+
+  useEffect(
+    () => () => {
+      fillingGeometry?.dispose();
+    },
+    [fillingGeometry],
+  );
+
+  const cut = stage === "cut" && sliced && fillingGeometry;
+  const candleY = sliced ? sliced.filling.top - 0.01 : 0;
+  const candleRadius = sliced ? sliced.filling.radius * 0.7 : 0;
+
+  return (
+    <>
+      {!cut ? <primitive object={prepared} /> : null}
+
+      {cut
+        ? sliced.base.map((part, index) => (
+            <mesh
+              key={`board-${index}`}
+              geometry={part.geometry}
+              material={part.material}
+              castShadow
+              receiveShadow
+            />
+          ))
+        : null}
+
+      {cut
+        ? sliced.slices.map((slice, index) => {
+            if (!remaining.includes(index)) return null;
+
+            const [dx, dz] = slice.direction;
+            const hovered = hoveredSlice === index;
+
+            return (
+              <group
+                key={index}
+                position={[dx * SLICE_GAP, 0, dz * SLICE_GAP]}
+                onPointerDown={(event) => {
+                  if (event.nativeEvent.button !== 2) return;
+                  event.stopPropagation();
+                  onEat(index);
+                }}
+                onPointerOver={(event) => {
+                  event.stopPropagation();
+                  setHoveredSlice(index);
+                }}
+                onPointerOut={() => setHoveredSlice(null)}
+              >
+                {slice.parts.map((part, partIndex) => (
+                  <mesh
+                    key={partIndex}
+                    geometry={part.geometry}
+                    material={part.material}
+                    castShadow
+                    receiveShadow
+                  />
+                ))}
+
+                <mesh
+                  geometry={fillingGeometry}
+                  position={[0, sliced.filling.bottom, 0]}
+                  castShadow
+                  receiveShadow
+                >
+                  <meshStandardMaterial
+                    color={hovered ? "#e9c9a3" : "#f1dcc0"}
+                    roughness={0.92}
+                  />
+                </mesh>
+              </group>
+            );
+          })
+        : null}
+
+      {stage === "lit" && sliced
+        ? Array.from({ length: CANDLE_COUNT }, (_, index) => {
+            const angle = (index / CANDLE_COUNT) * Math.PI * 2;
+            return (
+              <group
+                key={`candle-${index}`}
+                position={[
+                  Math.cos(angle) * candleRadius,
+                  candleY,
+                  Math.sin(angle) * candleRadius,
+                ]}
+              >
+                <Candle height={0.11} radius={0.018} phase={index * 1.7} />
+              </group>
+            );
+          })
+        : null}
+    </>
+  );
+}
+
+export function Cake({ cake, accent }: CakeProps) {
   const { stage, remaining, celebrations, onFocusChange, onEat, onSummon } = cake;
   const camera = useThree((state) => state.camera);
   const [hovered, setHovered] = useState(false);
@@ -78,31 +216,11 @@ export function Cake({ cake, trim, accent }: CakeProps) {
   const lightRef = useRef<PointLight>(null);
 
   const cakeCenter = useMemo(
-    () => new Vector3(CAKE_X, PEDESTAL_TOP, CAKE_Z),
+    () => new Vector3(CAKE_X, CAKE_TABLE_HEIGHT + 0.35, CAKE_Z),
     [],
   );
   const lookDirection = useMemo(() => new Vector3(), []);
   const toCake = useMemo(() => new Vector3(), []);
-
-  const sliceGeometry = useMemo(() => {
-    const geometry = new ExtrudeGeometry(sliceShape(SLICE_RADIUS), {
-      depth: SLICE_HEIGHT,
-      bevelEnabled: false,
-      curveSegments: 12,
-    });
-    geometry.rotateX(-Math.PI / 2);
-    return geometry;
-  }, []);
-
-  const frostingGeometry = useMemo(() => {
-    const geometry = new ExtrudeGeometry(sliceShape(SLICE_RADIUS - 0.015), {
-      depth: 0.025,
-      bevelEnabled: false,
-      curveSegments: 12,
-    });
-    geometry.rotateX(-Math.PI / 2);
-    return geometry;
-  }, []);
 
   useEffect(() => {
     reduceMotion.current = window.matchMedia(
@@ -115,14 +233,6 @@ export function Cake({ cake, trim, accent }: CakeProps) {
   }, [hovered, near, aimed, onFocusChange]);
 
   useEffect(() => () => onFocusChange(false), [onFocusChange]);
-
-  useEffect(
-    () => () => {
-      sliceGeometry.dispose();
-      frostingGeometry.dispose();
-    },
-    [sliceGeometry, frostingGeometry],
-  );
 
   const checkDistance = () => {
     const nextNear = camera.position.distanceTo(cakeCenter) < INTERACT_RANGE;
@@ -171,7 +281,7 @@ export function Cake({ cake, trim, accent }: CakeProps) {
 
   return (
     <group
-      position={[CAKE_X, 0, CAKE_Z]}
+      position={[CAKE_X, CAKE_TABLE_HEIGHT, CAKE_Z]}
       onPointerOver={(event) => {
         event.stopPropagation();
         setHovered(true);
@@ -180,67 +290,14 @@ export function Cake({ cake, trim, accent }: CakeProps) {
       onPointerMove={checkDistance}
       onPointerOut={() => setHovered(false)}
     >
-      <mesh position={[0, 0.42, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.3, 0.36, 0.84, 24]} />
-        <meshStandardMaterial color={trim} roughness={0.5} metalness={0.24} />
-      </mesh>
-
-      <mesh position={[0, 0.855, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.46, 0.46, 0.03, 32]} />
-        <meshStandardMaterial color={trim} roughness={0.45} metalness={0.3} />
-      </mesh>
-
-      {remaining.map((slice) => {
-        const angle = (slice * Math.PI * 2) / SLICE_COUNT;
-        const cut = stage === "cut";
-        // Small per-slice offsets keep the cut pieces from looking stamped out.
-        const spread = cut ? Math.sin(slice * 12.9898) * 0.045 : 0;
-        const wobble = cut ? Math.sin(slice * 7.13) * 0.06 : 0;
-
-        return (
-          <group
-            key={slice}
-            position={[0, PEDESTAL_TOP, 0]}
-            rotation={[0, angle + wobble, 0]}
-          >
-            <group position={[cut ? SLICE_GAP : 0, 0, spread]}>
-              <mesh
-                geometry={sliceGeometry}
-                castShadow
-                receiveShadow
-                onPointerDown={(event) => {
-                  if (stage !== "cut" || event.nativeEvent.button !== 2) return;
-                  if (!nearRef.current) return;
-                  event.stopPropagation();
-                  onEat(slice);
-                }}
-              >
-                <meshStandardMaterial color="#f1ddc4" roughness={0.86} />
-              </mesh>
-              <mesh
-                geometry={frostingGeometry}
-                position={[0, SLICE_HEIGHT, 0]}
-                castShadow
-              >
-                <meshStandardMaterial color={accent} roughness={0.66} />
-              </mesh>
-            </group>
-          </group>
-        );
-      })}
-
-      {stage === "lit"
-        ? CANDLE_OFFSETS.map(([x, z], index) => (
-            <group key={index} position={[x, CANDLE_Y, z]}>
-              <Candle height={0.18} radius={0.028} phase={index * 1.9} />
-            </group>
-          ))
-        : null}
+      <Suspense fallback={null}>
+        <CakeBody stage={stage} remaining={remaining} onEat={onEat} />
+      </Suspense>
 
       {stage === "lit" ? (
         <pointLight
           ref={lightRef}
-          position={[0, 1.35, 0]}
+          position={[0, 0.72, 0]}
           color="#ffb45a"
           intensity={1.4}
           distance={2.8}
@@ -248,13 +305,13 @@ export function Cake({ cake, trim, accent }: CakeProps) {
       ) : null}
 
       {empty ? (
-        <group position={[0, PEDESTAL_TOP + 0.02, 0]}>
-          <mesh rotation={[-Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[0.3, 0.4, 32]} />
+        <group position={[0, 0.1, 0]}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.24, 0]}>
+            <ringGeometry args={[0.24, 0.32, 32]} />
             <meshBasicMaterial color={accent} transparent opacity={0.5} />
           </mesh>
           <mesh
-            position={[0, 0.1, 0]}
+            position={[0, 0.2, 0]}
             onClick={(event) => {
               if (!nearRef.current) return;
               event.stopPropagation();
@@ -267,19 +324,17 @@ export function Cake({ cake, trim, accent }: CakeProps) {
             }}
             onPointerOut={() => setHovered(false)}
           >
-            <cylinderGeometry args={[0.46, 0.46, 0.24, 20]} />
+            <cylinderGeometry args={[0.34, 0.34, 0.42, 20]} />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
         </group>
       ) : null}
 
-      {celebrations > 0 ? (
-        <CakeBurst key={celebrations} y={CANDLE_Y} />
-      ) : null}
+      {celebrations > 0 ? <CakeBurst key={celebrations} y={1.1} /> : null}
 
       {near && (hovered || aimed) ? (
         <Html
-          position={[0, 1.5, 0]}
+          position={[0, 1.15, 0]}
           center
           zIndexRange={[10, 0]}
           style={{ pointerEvents: "none" }}
