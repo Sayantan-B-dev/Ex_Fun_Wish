@@ -52,6 +52,29 @@ body {
   backdrop-filter: blur(14px) saturate(140%);
 }
 
+/* Live blur over the canvas forces a compositor readback every frame. On the
+   low profile the tint alone keeps text readable at a fraction of the cost. */
+[data-quality="low"] .glass,
+[data-quality="low"] .glass-chip,
+[data-quality="low"] .backdrop-blur-sm,
+[data-quality="low"] .backdrop-blur-md {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+[data-quality="low"] .glass {
+  background: rgba(16, 16, 26, 0.78);
+}
+
+[data-quality="low"] .glass-chip {
+  background: rgba(16, 16, 26, 0.66);
+}
+
+[data-quality="low"] .backdrop-blur-sm,
+[data-quality="low"] .backdrop-blur-md {
+  background-color: rgba(11, 11, 18, 0.72);
+}
+
 ::selection {
   background: #c99b52;
   color: #201a13;

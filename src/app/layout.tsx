@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
+import { PROFILE } from "@/content/profile";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Three-Room Birthday Experience",
-  description:
-    "A small 3D birthday experience with three connected rooms.",
+  title: `${PROFILE.name} - Homegirl HQ`,
+  description: `A small 3D birthday experience for ${PROFILE.name}, with three connected rooms.`,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
