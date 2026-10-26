@@ -5,6 +5,7 @@ import type { RoomContent } from "@/content/rooms";
 import type { CameraLook } from "@/scene/PlayerControls";
 import type { QualityLevel } from "@/scene/SceneRoot";
 import { MouseIcon } from "./ClickHint";
+import { MusicControls } from "./MusicControls";
 import { ProfileAvatar, ProfileFacts } from "./ProfileCard";
 
 type OptionsDialogProps = {
@@ -17,6 +18,18 @@ type OptionsDialogProps = {
   coarsePointer: boolean;
   cameraLookRef: { current: CameraLook };
   cakesEaten: number;
+  musicTitle: string;
+  musicPlaying: boolean;
+  musicMuted: boolean;
+  musicVolume: number;
+  musicCurrentTime: number;
+  musicDuration: number;
+  onMusicPrevious: () => void;
+  onMusicTogglePlay: () => void;
+  onMusicNext: () => void;
+  onMusicToggleMute: () => void;
+  onMusicVolumeChange: (value: number) => void;
+  onMusicSeek: (value: number) => void;
   onSensitivityChange: (value: number) => void;
   onMoveSpeedChange: (value: number) => void;
   onFovChange: (value: number) => void;
@@ -89,6 +102,18 @@ export function OptionsDialog({
   coarsePointer,
   cameraLookRef,
   cakesEaten,
+  musicTitle,
+  musicPlaying,
+  musicMuted,
+  musicVolume,
+  musicCurrentTime,
+  musicDuration,
+  onMusicPrevious,
+  onMusicTogglePlay,
+  onMusicNext,
+  onMusicToggleMute,
+  onMusicVolumeChange,
+  onMusicSeek,
   onSensitivityChange,
   onMoveSpeedChange,
   onFovChange,
@@ -254,8 +279,10 @@ export function OptionsDialog({
                 <Kbd>E</Kbd> enter the door
               </li>
               <li>
-                <Kbd>F</Kbd> blow out the cake candles, then right-click a slice
-                to eat it
+                <Kbd>Click</Kbd> pet cats, pop balloons and eat the cake
+              </li>
+              <li>
+                <Kbd>Click</Kbd> a note to read it
               </li>
               <li>
                 <Kbd>Esc</Kbd> menu
@@ -274,6 +301,23 @@ export function OptionsDialog({
             </p>
           </section>
         </div>
+
+        <footer className="mt-5 border-t border-[#f6ebdd]/10 pt-4">
+          <MusicControls
+            title={musicTitle}
+            playing={musicPlaying}
+            muted={musicMuted}
+            volume={musicVolume}
+            currentTime={musicCurrentTime}
+            duration={musicDuration}
+            onPrevious={onMusicPrevious}
+            onTogglePlay={onMusicTogglePlay}
+            onNext={onMusicNext}
+            onToggleMute={onMusicToggleMute}
+            onVolumeChange={onMusicVolumeChange}
+            onSeek={onMusicSeek}
+          />
+        </footer>
       </div>
     </div>
   );

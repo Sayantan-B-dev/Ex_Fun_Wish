@@ -69,6 +69,7 @@ type PlayerControlsProps = {
   recentreKey: number;
   paused: boolean;
   fov: number;
+  onWalkChange?: (walking: boolean) => void;
   cameraLookRef: { current: CameraLook };
   /**
    * Filled with the guarded lock request so the overlays can use it. `force`
@@ -92,6 +93,7 @@ export function PlayerControls({
   recentreKey,
   paused,
   fov,
+  onWalkChange,
   cameraLookRef,
   lockRequestRef,
 }: PlayerControlsProps) {
@@ -104,6 +106,8 @@ export function PlayerControls({
   const airborne = useRef(false);
   const controlsRef = useRef<PointerLockControlsImpl>(null);
   const lastUnlockAt = useRef(0);
+  const walkingRef = useRef(false);
+  const walkChangeRef = useRef(onWalkChange);
 
   const supportsPointerLock = useMemo(
     () =>
@@ -115,8 +119,24 @@ export function PlayerControls({
 
   useEffect(() => {
     pausedRef.current = paused;
-    if (paused) keysRef.current = {};
+    if (!paused) return;
+    keysRef.current = {};
+    if (!walkingRef.current) return;
+    walkingRef.current = false;
+    walkChangeRef.current?.(false);
   }, [paused]);
+
+  useEffect(() => {
+    walkChangeRef.current = onWalkChange;
+  }, [onWalkChange]);
+
+  useEffect(() => {
+    return () => {
+      if (!walkingRef.current) return;
+      walkingRef.current = false;
+      walkChangeRef.current?.(false);
+    };
+  }, []);
 
   const forward = useMemo(() => new Vector3(), []);
   const right = useMemo(() => new Vector3(), []);
@@ -226,6 +246,9 @@ export function PlayerControls({
 
     const clearKeys = () => {
       keysRef.current = {};
+      if (!walkingRef.current) return;
+      walkingRef.current = false;
+      walkChangeRef.current?.(false);
     };
 
     window.addEventListener("keydown", handleKeyDown);
@@ -327,6 +350,8 @@ export function PlayerControls({
 
     const step = Math.min(delta, 0.05);
     const keys = keysRef.current;
+    const startX = camera.position.x;
+    const startZ = camera.position.z;
 
     const forwardInput =
       (keys.KeyW || keys.ArrowUp ? 1 : 0) -
@@ -383,6 +408,16 @@ export function PlayerControls({
       } else {
         camera.position.z += Math.sign(offsetZ || 1) * pushZ;
       }
+    }
+
+    const walking =
+      !pausedRef.current &&
+      Boolean(forwardInput || strafeInput) &&
+      Math.hypot(camera.position.x - startX, camera.position.z - startZ) >
+        0.0005;
+    if (walking !== walkingRef.current) {
+      walkingRef.current = walking;
+      walkChangeRef.current?.(walking);
     }
 
     // Low tops can be landed on; the cake table is left solid on purpose.
