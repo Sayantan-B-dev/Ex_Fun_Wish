@@ -3,6 +3,8 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import type { RoomContent } from "@/content/rooms";
 import type { CameraLook } from "@/scene/PlayerControls";
+import type { QualityLevel } from "@/scene/SceneRoot";
+import { MouseIcon } from "./ClickHint";
 import { ProfileAvatar, ProfileFacts } from "./ProfileCard";
 
 type OptionsDialogProps = {
@@ -11,12 +13,14 @@ type OptionsDialogProps = {
   sensitivity: number;
   moveSpeed: number;
   fov: number;
+  quality: QualityLevel;
   coarsePointer: boolean;
   cameraLookRef: { current: CameraLook };
   cakesEaten: number;
   onSensitivityChange: (value: number) => void;
   onMoveSpeedChange: (value: number) => void;
   onFovChange: (value: number) => void;
+  onQualityChange: (value: QualityLevel) => void;
   onRecentre: () => void;
   onReset: () => void;
   onClose: () => void;
@@ -70,6 +74,8 @@ function SliderRow({
   );
 }
 
+const QUALITY_OPTIONS: QualityLevel[] = ["low", "balanced", "high"];
+
 const secondaryButton =
   "min-h-11 rounded-md border border-[#f6ebdd]/20 px-4 py-2 text-[0.8rem] uppercase tracking-[0.16em] text-[#f6ebdd]/75 transition hover:border-[#c99b52] hover:text-[#f6ebdd] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f6ebdd]";
 
@@ -79,12 +85,14 @@ export function OptionsDialog({
   sensitivity,
   moveSpeed,
   fov,
+  quality,
   coarsePointer,
   cameraLookRef,
   cakesEaten,
   onSensitivityChange,
   onMoveSpeedChange,
   onFovChange,
+  onQualityChange,
   onRecentre,
   onReset,
   onClose,
@@ -182,6 +190,31 @@ export function OptionsDialog({
                 step={1}
                 onChange={onFovChange}
               />
+
+              <div className="text-xs">
+                <span className="text-[#f6ebdd]/80">Quality</span>
+                <div
+                  role="group"
+                  aria-label="Quality"
+                  className="mt-2 grid grid-cols-3 gap-1 rounded-md border border-[#f6ebdd]/15 p-1"
+                >
+                  {QUALITY_OPTIONS.map((option) => (
+                    <button
+                      key={option}
+                      type="button"
+                      onClick={() => onQualityChange(option)}
+                      aria-pressed={quality === option}
+                      className={`min-h-9 rounded-sm px-2 text-[0.72rem] uppercase tracking-[0.12em] transition ${
+                        quality === option
+                          ? "bg-[#c99b52] text-[#201a13]"
+                          : "text-[#f6ebdd]/65 hover:text-[#f6ebdd]"
+                      }`}
+                    >
+                      {option}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
 
             <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -229,12 +262,13 @@ export function OptionsDialog({
               </li>
             </ul>
 
-            <p className="mt-4 rounded-md border border-[#c99b52]/30 bg-[#c99b52]/10 px-3 py-2 text-center text-xs font-medium tracking-wide text-[#f6ebdd]">
+            <p className="mt-4 flex flex-wrap items-center justify-center gap-2 rounded-md border border-[#c99b52]/30 bg-[#c99b52]/10 px-3 py-2 text-center text-xs font-medium tracking-wide text-[#f6ebdd]">
               {coarsePointer ? (
-                "Tap outside this panel to close"
+                "Tap outside this panel to resume"
               ) : (
                 <>
-                  Press <Kbd>Esc</Kbd> to close
+                  <MouseIcon className="h-4 w-3 text-[#f6ebdd]/80" />
+                  Click outside to resume · <Kbd>Esc</Kbd> to close
                 </>
               )}
             </p>

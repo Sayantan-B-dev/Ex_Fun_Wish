@@ -13,6 +13,7 @@ import {
   type ReactNode,
 } from "react";
 import { Box3, MathUtils, Vector3, type Group } from "three";
+import { mergeModelByMaterial } from "./Model";
 import type { CameraLook } from "@/scene/PlayerControls";
 
 // Placeholder profile copy until real details are supplied.
@@ -61,8 +62,14 @@ function AvatarModel({
   const reduceMotion = useRef(false);
 
   // Each preview owns a clone: one three.js object cannot hang under two
-  // parents, and the loaded scene stays untouched for the next mount.
-  const model = useMemo(() => scene.clone(true), [scene]);
+  // parents, and the loaded scene stays untouched for the next mount. The
+  // avatar file is 103 meshes; merging leaves one draw call in this canvas.
+  const model = useMemo(() => {
+    const clone = scene.clone(true);
+    clone.updateMatrixWorld(true);
+    mergeModelByMaterial(clone);
+    return clone;
+  }, [scene]);
 
   useEffect(() => {
     reduceMotion.current = window.matchMedia(
@@ -174,7 +181,7 @@ export function ProfileAvatar({
     >
       {ready ? (
         <Canvas
-          dpr={[1, 2]}
+          dpr={[1, 1]}
           camera={{ position: [0, 0.05, 2.3], fov: 30 }}
           gl={{ alpha: true, antialias: true }}
           style={{ background: "transparent" }}

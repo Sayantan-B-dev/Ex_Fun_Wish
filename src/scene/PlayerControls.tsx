@@ -21,6 +21,7 @@ import {
   ROOM_DIMENSIONS,
 } from "@/components/RoomShell";
 import type { RoomId } from "@/content/rooms";
+import { FURNITURE } from "@/content/layout";
 
 const PLAYER_HEIGHT = 1.7;
 const SPAWN_Z = 3.6;
@@ -32,7 +33,8 @@ const BACK_LIMIT = BACK_WALL_INNER_Z + PLAYER_RADIUS;
 const FRONT_LIMIT = ROOM_DIMENSIONS.depth / 2 - PLAYER_RADIUS;
 const DOOR_RANGE = 3.4;
 const AIM_THRESHOLD = 0.55;
-const JUMP_VELOCITY = 5.4;
+// Apex clears the low tables (~0.9 m) so they can be landed on.
+const JUMP_VELOCITY = 6.2;
 /** Heavier gravity keeps the drop from floating; the jump arc stays short. */
 const GRAVITY = 20;
 /** Chrome silently ignores lock requests for ~1s after Esc released the pointer. */
@@ -68,8 +70,12 @@ type PlayerControlsProps = {
   paused: boolean;
   fov: number;
   cameraLookRef: { current: CameraLook };
-  /** Filled with the guarded lock request so the pause prompt can use it. */
-  lockRequestRef: { current: (() => void) | null };
+  /**
+   * Filled with the guarded lock request so the overlays can use it. `force`
+   * skips the post-Esc cooldown for requests made from a fresh click, such as
+   * closing a note or the menu.
+   */
+  lockRequestRef: { current: ((force?: boolean) => void) | null };
 };
 
 function clamp(value: number, min: number, max: number) {
@@ -129,10 +135,10 @@ export function PlayerControls({
   // A single guarded path: asking for the pointer while another request is in
   // flight, or during the browser's post-Esc cooldown, only logs a pointer
   // lock error and leaves the visitor without mouse look.
-  const requestLock = useCallback(() => {
+  const requestLock = useCallback((force = false) => {
     const controls = controlsRef.current;
     if (!supportsPointerLock || !controls || document.pointerLockElement) return;
-    if (Date.now() - lastUnlockAt.current < LOCK_COOLDOWN_MS) return;
+    if (!force && Date.now() - lastUnlockAt.current < LOCK_COOLDOWN_MS) return;
 
     // Lock the element the controls listen on, so their lock/unlock events fire.
     const element = controls.domElement;
@@ -354,17 +360,55 @@ export function PlayerControls({
       );
     }
 
+    const colliders = FURNITURE[roomId];
+    const feet = camera.position.y - PLAYER_HEIGHT;
+
+    // Furniture is solid: push the walker out along the shallowest side so a
+    // held key slides around a table instead of passing through it.
+    for (const box of colliders) {
+      if (feet >= box.height - 0.03) continue;
+
+      const halfWidth = box.width / 2 + PLAYER_RADIUS;
+      const halfDepth = box.depth / 2 + PLAYER_RADIUS;
+      const offsetX = camera.position.x - box.x;
+      const offsetZ = camera.position.z - box.z;
+      if (Math.abs(offsetX) >= halfWidth || Math.abs(offsetZ) >= halfDepth) {
+        continue;
+      }
+
+      const pushX = halfWidth - Math.abs(offsetX);
+      const pushZ = halfDepth - Math.abs(offsetZ);
+      if (pushX < pushZ) {
+        camera.position.x += Math.sign(offsetX || 1) * pushX;
+      } else {
+        camera.position.z += Math.sign(offsetZ || 1) * pushZ;
+      }
+    }
+
+    // Low tops can be landed on; the cake table is left solid on purpose.
+    let ground = 0;
+    for (const box of colliders) {
+      if (!box.standable) continue;
+      if (Math.abs(camera.position.x - box.x) > box.width / 2 + 0.05) continue;
+      if (Math.abs(camera.position.z - box.z) > box.depth / 2 + 0.05) continue;
+      if (feet >= box.height - 0.06) ground = Math.max(ground, box.height);
+    }
+
     if (airborne.current) {
       verticalVelocity.current -= GRAVITY * step;
       camera.position.y += verticalVelocity.current * step;
 
-      if (camera.position.y <= PLAYER_HEIGHT) {
-        camera.position.y = PLAYER_HEIGHT;
+      if (camera.position.y <= ground + PLAYER_HEIGHT) {
+        camera.position.y = ground + PLAYER_HEIGHT;
         verticalVelocity.current = 0;
         airborne.current = false;
       }
+    } else if (camera.position.y > ground + PLAYER_HEIGHT + 0.02) {
+      // Stepping off a table starts a short drop instead of snapping down.
+      airborne.current = true;
+      verticalVelocity.current = 0;
     } else {
-      camera.position.y = PLAYER_HEIGHT;
+      camera.position.y = ground + PLAYER_HEIGHT;
     }
 
     camera.getWorldDirection(lookDirection);
@@ -388,7 +432,7 @@ export function PlayerControls({
         makeDefault
         fov={fov}
         near={0.08}
-        far={40}
+        far={900}
       />
       {supportsPointerLock ? (
         <PointerLockControls

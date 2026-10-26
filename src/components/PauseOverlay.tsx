@@ -1,6 +1,7 @@
 "use client";
 
 import type { MouseEvent } from "react";
+import { ClickHint } from "./ClickHint";
 
 type PauseOverlayProps = {
   onResume: () => void;
@@ -50,6 +51,8 @@ export function PauseOverlay({ onResume, onOpenMenu }: PauseOverlayProps) {
           </button>
         </div>
       </div>
+
+      <ClickHint />
     </div>
   );
 }
