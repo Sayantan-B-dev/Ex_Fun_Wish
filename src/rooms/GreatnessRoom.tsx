@@ -3,24 +3,35 @@
 import type { RoomViewProps } from "@/components/RoomStage";
 import { RoomStage } from "@/components/RoomStage";
 import { PictureFrame } from "@/components/PictureFrame";
+import { Model } from "@/components/Model";
 import { BACK_WALL_INNER_Z } from "@/components/RoomShell";
+import { StickyNote } from "@/components/StickyNote";
+import { GREATNESS_TABLE } from "@/content/layout";
 
 const FRAME_POSITIONS: [number, number, number][] = [
-  [-3.5, 1.62, BACK_WALL_INNER_Z + 0.07],
+  [-3.6, 1.62, BACK_WALL_INNER_Z + 0.07],
   [-2.05, 1.62, BACK_WALL_INNER_Z + 0.07],
-  [-0.6, 1.62, BACK_WALL_INNER_Z + 0.07],
+  [-0.5, 1.62, BACK_WALL_INNER_Z + 0.07],
 ];
 
-const BENCH_LEGS: [number, number][] = [
-  [-1.05, -0.22],
-  [-1.05, 0.22],
-  [1.05, -0.22],
-  [1.05, 0.22],
+const NOTE_X = GREATNESS_TABLE.x + 0.28;
+const NOTE_Z = GREATNESS_TABLE.z + 0.42;
+
+const BOOKCASE = "/modles/antique_wooden_bookcase_-_game_model.glb";
+const CLASSIC_TABLE = "/modles/classic_table.glb";
+const BOOKS = "/modles/books_and_magazines.glb";
+
+/** Everything the next room should warm up while the visitor is still here. */
+export const GREATNESS_MODELS = [
+  BOOKCASE,
+  CLASSIC_TABLE,
+  BOOKS,
 ];
 
 export function GreatnessRoom({
   room,
   onEnter,
+  onReadNote,
   focused,
   opening,
 }: RoomViewProps) {
@@ -42,40 +53,43 @@ export function GreatnessRoom({
         />
       ))}
 
-      <mesh position={[-2.05, 2.5, BACK_WALL_INNER_Z + 0.12]}>
-        <boxGeometry args={[3.9, 0.045, 0.1]} />
-        <meshStandardMaterial
-          color="#f3dfb9"
-          emissive={room.palette.light}
-          emissiveIntensity={0.7}
-          roughness={0.5}
-        />
-      </mesh>
+      <Model
+        url={BOOKCASE}
+        fit="height"
+        size={2.7}
+        position={[4.62, 0, 0.2]}
+        rotation={[0, -Math.PI / 2, 0]}
+        merge
+      />
 
-      <group position={[-2.05, 0, -4.35]}>
-        <mesh position={[0, 0.46, 0]} castShadow receiveShadow>
-          <boxGeometry args={[2.5, 0.14, 0.62]} />
-          <meshStandardMaterial color="#6f4a3a" roughness={0.55} />
-        </mesh>
-        {BENCH_LEGS.map(([x, z]) => (
-          <mesh key={`${x}:${z}`} position={[x, 0.19, z]} castShadow>
-            <boxGeometry args={[0.1, 0.38, 0.1]} />
-            <meshStandardMaterial
-              color={room.palette.trim}
-              metalness={0.3}
-              roughness={0.45}
-            />
-          </mesh>
-        ))}
-        <mesh position={[-0.5, 0.55, 0]} castShadow>
-          <boxGeometry args={[0.42, 0.06, 0.3]} />
-          <meshStandardMaterial color={room.palette.wallAccent} roughness={0.8} />
-        </mesh>
-        <mesh position={[-0.48, 0.61, 0.02]} rotation={[0, 0.2, 0]} castShadow>
-          <boxGeometry args={[0.36, 0.05, 0.26]} />
-          <meshStandardMaterial color="#e8d5b6" roughness={0.85} />
-        </mesh>
-      </group>
+      {/* The reading table sits under the gallery wall, its books squared up
+          on the top so nothing floats. */}
+      <Model
+        url={CLASSIC_TABLE}
+        fit="height"
+        size={GREATNESS_TABLE.height}
+        position={[GREATNESS_TABLE.x, 0, GREATNESS_TABLE.z]}
+      />
+
+      <Model
+        url={BOOKS}
+        fit="width"
+        size={0.8}
+        position={[GREATNESS_TABLE.x - 0.04, GREATNESS_TABLE.height, GREATNESS_TABLE.z - 0.05]}
+        rotation={[0, 0.42, 0]}
+        shadows={false}
+      />
+
+      {room.notes.map((note) => (
+        <StickyNote
+          key={note.id}
+          note={note}
+          position={[NOTE_X, GREATNESS_TABLE.height + 0.006, NOTE_Z]}
+          yaw={-0.5}
+          size={0.24}
+          onRead={onReadNote}
+        />
+      ))}
     </RoomStage>
   );
 }

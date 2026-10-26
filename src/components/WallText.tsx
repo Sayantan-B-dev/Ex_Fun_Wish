@@ -7,6 +7,8 @@ type WallTextProps = {
   text: string;
   position: [number, number, number];
   size: [number, number];
+  /** Tilt the plane, e.g. lay text flat on a table note. */
+  rotation?: [number, number, number];
   fontSize?: number;
   fontWeight?: number;
   color?: string;
@@ -44,8 +46,9 @@ export function WallText({
   text,
   position,
   size,
+  rotation,
   fontSize = 48,
-  fontWeight = 600,
+  fontWeight = 700,
   color = "#f6ebdd",
   opacity = 1,
   fontFamily = '"Montenegrin Gothic One", serif',
@@ -75,9 +78,11 @@ export function WallText({
       context.textAlign = "center";
       context.textBaseline = "middle";
       context.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
-      // Small drop shadow so light wall text stays readable on bright walls.
-      context.shadowColor = "rgba(0, 0, 0, 0.55)";
-      context.shadowBlur = 8;
+
+      // No halo: a tight dark shadow keeps the letters crisp and readable
+      // without the blurred glow that made the wall copy look out of focus.
+      context.shadowColor = "rgba(0, 0, 0, 0.6)";
+      context.shadowBlur = 6;
       context.shadowOffsetY = 2;
 
       const lines = wrapLines(
@@ -121,7 +126,7 @@ export function WallText({
   if (!texture) return null;
 
   return (
-    <mesh position={position}>
+    <mesh position={position} rotation={rotation}>
       <planeGeometry args={[width, height]} />
       <meshBasicMaterial
         map={texture}

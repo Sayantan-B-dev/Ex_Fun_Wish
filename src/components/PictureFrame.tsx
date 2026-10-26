@@ -7,10 +7,18 @@ import {
   Suspense,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
-import { PlaneGeometry, SRGBColorSpace, Vector3, type Texture } from "three";
+import {
+  CanvasTexture,
+  PlaneGeometry,
+  SRGBColorSpace,
+  Vector3,
+  type Texture,
+} from "three";
+import { Model } from "./Model";
 import { WallText } from "./WallText";
 
 type PictureFrameProps = {
@@ -26,6 +34,45 @@ type PictureFrameProps = {
 const CAPTION_RANGE = 4.2;
 // A drag across the frame (touch look) should not toggle the caption.
 const TAP_TOLERANCE = 6;
+
+const FRAME_MODEL = "/modles/frame_1default.glb";
+
+/**
+ * Neighbouring frames butt up against each other on the gallery wall. Fading
+ * each photo out at its own border stops the seam between two pictures from
+ * reading as one joined image.
+ */
+let edgeFade: CanvasTexture | null = null;
+
+function getEdgeFade() {
+  if (edgeFade) return edgeFade;
+
+  const size = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+
+  const gradient = context.createRadialGradient(
+    size / 2,
+    size / 2,
+    size * 0.22,
+    size / 2,
+    size / 2,
+    size * 0.5,
+  );
+  gradient.addColorStop(0, "rgba(24, 16, 26, 0)");
+  gradient.addColorStop(0.72, "rgba(24, 16, 26, 0.16)");
+  gradient.addColorStop(1, "rgba(24, 16, 26, 0.34)");
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, size, size);
+
+  edgeFade = new CanvasTexture(canvas);
+  edgeFade.colorSpace = SRGBColorSpace;
+  return edgeFade;
+}
 
 type PhotoBoundaryProps = {
   children: ReactNode;
@@ -107,10 +154,26 @@ function FramePhoto({
 
   useEffect(() => () => geometry.dispose(), [geometry]);
 
+  const edge = useMemo(() => getEdgeFade(), []);
+
   return (
-    <mesh geometry={geometry} position={[0, 0, 0.08]}>
-      <meshStandardMaterial map={texture} roughness={0.74} metalness={0} />
-    </mesh>
+    <>
+      <mesh geometry={geometry} position={[0, 0, 0.08]}>
+        <meshStandardMaterial map={texture} roughness={0.74} metalness={0} />
+      </mesh>
+
+      {edge ? (
+        <mesh position={[0, 0, 0.085]}>
+          <planeGeometry args={[width, height]} />
+          <meshBasicMaterial
+            map={edge}
+            transparent
+            depthWrite={false}
+            toneMapped={false}
+          />
+        </mesh>
+      ) : null}
+    </>
   );
 }
 
@@ -128,35 +191,46 @@ export function PictureFrame({
   const [hovered, setHovered] = useState(false);
   const [near, setNear] = useState(false);
   const [pinned, setPinned] = useState(false);
+  const nearRef = useRef(false);
 
   // Distance is re-checked on pointer movement instead of every frame, so the
-  // scene never pushes React state from the render loop.
+  // scene never pushes React state from the render loop. Pointer movement fires
+  // far more often than the answer changes, so only a real change updates state.
   const checkDistance = () => {
-    setNear(camera.position.distanceTo(framePosition) < CAPTION_RANGE);
+    const closeBy =
+      camera.position.distanceTo(framePosition) < CAPTION_RANGE;
+    if (closeBy === nearRef.current) return;
+    nearRef.current = closeBy;
+    setNear(closeBy);
   };
 
   const showCaption = Boolean(caption) && near && (hovered || pinned);
   const captionHeight = height * 0.32;
+  const mouldingWidth = width + 0.3;
+  const mouldingHeight = height + 0.3;
 
   return (
     <group position={position}>
+      {/* The imported moulding sits behind an inner trim box: the custom frame
+          gives the silhouette, the box keeps the photo edge crisp. */}
+      <Model
+        url={FRAME_MODEL}
+        fit="height"
+        size={mouldingHeight}
+        stretch={[mouldingWidth / (0.88 * (mouldingHeight / 0.605)), 1, 1]}
+        paint={trim}
+        position={[0, -mouldingHeight / 2, -0.03]}
+        shadows={false}
+      />
+
       <mesh castShadow>
-        <boxGeometry args={[width + 0.22, height + 0.22, 0.1]} />
+        <boxGeometry args={[width + 0.18, height + 0.18, 0.1]} />
         <meshStandardMaterial
           color={trim}
           emissive={hovered ? trim : "#000000"}
           emissiveIntensity={hovered ? 0.14 : 0}
           roughness={0.48}
           metalness={0.26}
-        />
-      </mesh>
-
-      <mesh position={[0, 0, 0.04]}>
-        <boxGeometry args={[width + 0.12, height + 0.12, 0.06]} />
-        <meshStandardMaterial
-          color={trim}
-          roughness={0.4}
-          metalness={0.34}
         />
       </mesh>
 
@@ -220,6 +294,7 @@ export function PictureFrame({
           if (event.delta > TAP_TOLERANCE) return;
           const closeBy =
             camera.position.distanceTo(framePosition) < CAPTION_RANGE;
+          nearRef.current = closeBy;
           setNear(closeBy);
           if (closeBy) setPinned((shown) => !shown);
         }}
