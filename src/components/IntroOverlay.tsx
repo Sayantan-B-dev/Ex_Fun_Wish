@@ -4,17 +4,32 @@ type IntroOverlayProps = {
   eyebrow: string;
   title: string;
   visible: boolean;
+  /** 0–100. */
+  progress: number;
+  completed: number;
+  total: number;
+  current: string;
 };
 
 /**
- * The HTML half of the intro: plain markup and CSS, shown before the first 3D
- * frame and faded out once the room is drawable. Replace this file to change
- * the intro without touching room geometry.
+ * The HTML half of the intro: plain markup and CSS shown while every room's
+ * models and photos are downloaded. It is the only mandatory wait, so the bar
+ * reports real bytes and the current file rather than an indeterminate spinner.
  */
-export function IntroOverlay({ eyebrow, title, visible }: IntroOverlayProps) {
+export function IntroOverlay({
+  eyebrow,
+  title,
+  visible,
+  progress,
+  completed,
+  total,
+  current,
+}: IntroOverlayProps) {
+  const rounded = Math.min(100, Math.max(0, Math.round(progress)));
+
   return (
     <div
-      aria-hidden
+      aria-hidden={!visible}
       className={`pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center gap-4 bg-[#0d0d16] px-6 text-center transition-opacity duration-500 ease-out motion-reduce:transition-none ${
         visible ? "opacity-100" : "opacity-0"
       }`}
@@ -24,9 +39,34 @@ export function IntroOverlay({ eyebrow, title, visible }: IntroOverlayProps) {
         {eyebrow}
       </p>
       <p className="font-display text-4xl text-[#f6ebdd] sm:text-5xl">{title}</p>
-      <p className="font-script text-lg text-[#f6ebdd]/50">
-        Lighting the room
-      </p>
+      <p className="font-script text-lg text-[#f6ebdd]/50">Loading all rooms</p>
+
+      <div
+        className="mt-2 w-full max-w-sm"
+        role="progressbar"
+        aria-label="Loading all rooms"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={rounded}
+      >
+        <div className="h-1.5 overflow-hidden rounded-full bg-[#f6ebdd]/15">
+          <div
+            className="h-full rounded-full bg-[#c99b52] transition-[width] duration-200 ease-out"
+            style={{ width: `${rounded}%` }}
+          />
+        </div>
+
+        <div className="mt-2 flex items-center justify-between gap-4 text-[0.7rem] uppercase tracking-[0.18em] text-[#f6ebdd]/50">
+          <span>{rounded}%</span>
+          <span>
+            {completed} / {total} assets
+          </span>
+        </div>
+
+        <p className="mt-1 h-4 truncate text-xs text-[#f6ebdd]/40">
+          {current || (rounded >= 100 ? "Starting the room" : "Preparing")}
+        </p>
+      </div>
     </div>
   );
 }
