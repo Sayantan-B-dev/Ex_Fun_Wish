@@ -2,10 +2,12 @@
 
 import type { RoomViewProps } from "@/components/RoomStage";
 import { RoomStage } from "@/components/RoomStage";
+import { FloatingCats } from "@/components/FloatingCats";
 import { PictureFrame } from "@/components/PictureFrame";
 import { Model } from "@/components/Model";
 import { BACK_WALL_INNER_Z } from "@/components/RoomShell";
 import { StickyNote } from "@/components/StickyNote";
+import { MODELS } from "@/content/models";
 import { WISHES_TABLE } from "@/content/layout";
 
 const FRAME_POSITIONS: [number, number, number][] = [
@@ -14,9 +16,10 @@ const FRAME_POSITIONS: [number, number, number][] = [
   [-0.45, 1.62, BACK_WALL_INNER_Z + 0.07],
 ];
 
-const TABLE = "/modles/victorian_coffee_table for room 1.glb";
-const CANDLE = "/modles/candle_not_for_cake.glb";
-const CANDLE_CLUSTER = "/modles/candle.glb";
+const TABLE = MODELS.victorianTable;
+const CANDLE = MODELS.candle;
+const CANDLE_CLUSTER = MODELS.candleCluster;
+const HIDE_WEB = /web/i;
 
 /** The table sits a touch under the modelled top, so wax meets wood. */
 const SEAT = WISHES_TABLE.height - 0.01;
@@ -28,14 +31,14 @@ const NOTE_SPOTS = [
   { x: WISHES_TABLE.x + 0.27, z: WISHES_TABLE.z - 0.04, yaw: 0.28, paper: "#cfe1ef" },
 ] as const;
 
-export const WISHES_MODELS = [TABLE, CANDLE, CANDLE_CLUSTER];
-
 export function WishesRoom({
   room,
   onEnter,
   onReadNote,
   focused,
   opening,
+  paused,
+  onCatLookChange,
 }: RoomViewProps) {
   return (
     <RoomStage
@@ -55,6 +58,8 @@ export function WishesRoom({
           caption={frame.caption}
         />
       ))}
+
+      <FloatingCats paused={paused} onLookChange={onCatLookChange} />
 
       <Model
         url={TABLE}
@@ -76,7 +81,7 @@ export function WishesRoom({
         url={CANDLE_CLUSTER}
         fit="height"
         size={0.28}
-        hide={/web/i}
+        hide={HIDE_WEB}
         position={[WISHES_TABLE.x + 0.5, SEAT, WISHES_TABLE.z + 0.04]}
         shadows={false}
       />

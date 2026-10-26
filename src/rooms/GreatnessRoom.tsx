@@ -2,10 +2,12 @@
 
 import type { RoomViewProps } from "@/components/RoomStage";
 import { RoomStage } from "@/components/RoomStage";
+import { WanderingCats } from "@/components/WanderingCats";
 import { PictureFrame } from "@/components/PictureFrame";
 import { Model } from "@/components/Model";
 import { BACK_WALL_INNER_Z } from "@/components/RoomShell";
 import { StickyNote } from "@/components/StickyNote";
+import { MODELS } from "@/content/models";
 import { GREATNESS_TABLE } from "@/content/layout";
 
 const FRAME_POSITIONS: [number, number, number][] = [
@@ -17,16 +19,9 @@ const FRAME_POSITIONS: [number, number, number][] = [
 const NOTE_X = GREATNESS_TABLE.x + 0.28;
 const NOTE_Z = GREATNESS_TABLE.z + 0.42;
 
-const BOOKCASE = "/modles/antique_wooden_bookcase_-_game_model.glb";
-const CLASSIC_TABLE = "/modles/classic_table.glb";
-const BOOKS = "/modles/books_and_magazines.glb";
-
-/** Everything the next room should warm up while the visitor is still here. */
-export const GREATNESS_MODELS = [
-  BOOKCASE,
-  CLASSIC_TABLE,
-  BOOKS,
-];
+const BOOKCASE = MODELS.bookcase;
+const CLASSIC_TABLE = MODELS.classicTable;
+const BOOKS = MODELS.books;
 
 export function GreatnessRoom({
   room,
@@ -34,6 +29,7 @@ export function GreatnessRoom({
   onReadNote,
   focused,
   opening,
+  onPetCat,
 }: RoomViewProps) {
   return (
     <RoomStage
@@ -52,6 +48,8 @@ export function GreatnessRoom({
           caption={frame.caption}
         />
       ))}
+
+      <WanderingCats onPet={onPetCat} />
 
       <Model
         url={BOOKCASE}
