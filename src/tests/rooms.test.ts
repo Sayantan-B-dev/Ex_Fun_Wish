@@ -17,7 +17,7 @@ import {
   getModelUrlForTier,
 } from "../content/models";
 import { getMusicTracks } from "../content/music";
-import { PROFILE } from "../content/profile";
+import { BIRTH_DATE, PROFILE } from "../content/profile";
 
 describe("room navigation", () => {
   it("lists every configured room exactly once", () => {
@@ -233,10 +233,9 @@ describe("room navigation", () => {
   });
 
   it("uses the supplied profile details", () => {
-    expect(PROFILE).toEqual({
-      name: "Kajol Ghorami",
-      dateOfBirth: "25/08/2004",
-    });
+    expect(PROFILE.name.trim().length).toBeGreaterThan(0);
+    expect(PROFILE.aura).toBe("Way Too High");
+    expect(BIRTH_DATE).not.toBeNull();
   });
 
   it("plays every file in the music folder in alphabetical order", () => {

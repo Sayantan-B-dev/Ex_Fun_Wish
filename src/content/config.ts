@@ -1,9 +1,4 @@
-export const PROFILE = {
-  name: process.env.NEXT_PUBLIC_PROFILE_NAME,
-  dateOfBirth: process.env.NEXT_PUBLIC_PROFILE_DOB,
-  aura:"Way Too High",
-  age:"662256843+ seconds"
-} as const;
+import { PROFILE } from "./profile";
 
 const ROOMS_COPY = {
   greatness: {
@@ -126,6 +121,7 @@ const SITE_ICONS: import("next").Metadata["icons"] = {
 
 const SITE = {
   name: ROOMS_COPY.greatness.title,
+  shortName: "Aura",
   title: `${PROFILE.name} - ${ROOMS_COPY.greatness.title}`,
   heading: `${PROFILE.name}'s ${ROOMS_COPY.greatness.title}`,
   description: `A small 3D birthday experience for ${PROFILE.name}, with three connected rooms.`,
@@ -136,11 +132,19 @@ const SITE = {
       src: "/android-chrome-192x192.png",
       sizes: "192x192",
       type: "image/png",
+      purpose: "any",
     },
     {
       src: "/android-chrome-512x512.png",
       sizes: "512x512",
       type: "image/png",
+      purpose: "any",
+    },
+    {
+      src: "/android-chrome-maskable-512x512.png",
+      sizes: "512x512",
+      type: "image/png",
+      purpose: "maskable",
     },
   ],
   icons: SITE_ICONS,
@@ -193,6 +197,9 @@ const UI = {
     },
     recentre: "Recentre view",
     reset: "Reset",
+    install: "Install app",
+    installHint: "Add the room to your home screen. It opens fullscreen and keeps working offline.",
+    installIosHint: "On iPhone or iPad, use Share, then Add to Home Screen.",
     controlList: {
       walkKeys: "WASD",
       walk: "walk",
@@ -293,6 +300,7 @@ const UI = {
   profileFacts: {
     name: "Name",
     dateOfBirth: "Date of birth",
+    liveAge: "Live age",
     cakesEaten: "Cakes eaten",
     menuMobile: "Menu",
     menuDesktop: "for menu",

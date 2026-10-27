@@ -5,7 +5,17 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: CONTENT.site.title,
   description: CONTENT.site.description,
+  applicationName: CONTENT.site.shortName,
   icons: CONTENT.site.icons,
+  appleWebApp: {
+    capable: true,
+    title: CONTENT.site.shortName,
+    statusBarStyle: "black-translucent",
+  },
+  other: {
+    "apple-mobile-web-app-capable": "yes",
+  },
+  formatDetection: { telephone: false },
 };
 
 // The room is one full-screen canvas; zooming the page would move its edges
@@ -15,29 +25,31 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
+  viewportFit: "cover",
   themeColor: CONTENT.site.themeColor,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className="h-full antialiased">
-      {/* Google Fonts embed for Montenegrin Gothic One (preconnect + stylesheet). */}
-      <link rel="preconnect" href="https://fonts.googleapis.com" />
+      {/* Self-hosted so the typeface and the 3D wall text also work offline. */}
       <link
-        rel="preconnect"
-        href="https://fonts.gstatic.com"
+        rel="preload"
+        href="/fonts/montenegrin-gothic-one-latin.woff2"
+        as="font"
+        type="font/woff2"
         crossOrigin="anonymous"
       />
-      {/* Shared root layout, so the font persists across routes; the rule only
-          targets pages-router page-level links. Precedence is what makes React
-          hoist the stylesheet into <head> instead of leaving it under <html>. */}
-      {/* eslint-disable-next-line @next/next/no-page-custom-font */}
       <link
-        rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Montenegrin+Gothic+One&display=swap"
-        precedence="default"
+        rel="preload"
+        href="/fonts/montenegrin-gothic-one-latin-ext.woff2"
+        as="font"
+        type="font/woff2"
+        crossOrigin="anonymous"
       />
-      <body className="h-full bg-[#10101a] text-[#f6ebdd]">{children}</body>
+      <body className="h-full overscroll-none bg-[#10101a] text-[#f6ebdd]">
+        {children}
+      </body>
     </html>
   );
 }

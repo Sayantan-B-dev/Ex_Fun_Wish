@@ -271,6 +271,15 @@ export default function SceneRoot({ musicTracks }: SceneRootProps) {
     if (!portraitSeen.current) return;
 
     portraitSeen.current = false;
+    // A fullscreen request is a one-shot user gesture. Reloading would drop the
+    // fullscreen state, so let the canvas resize into the new viewport instead.
+    if (
+      document.fullscreenElement ||
+      (document as Document & { webkitFullscreenElement?: Element | null })
+        .webkitFullscreenElement
+    ) {
+      return;
+    }
     window.location.reload();
   }, [portrait]);
 
@@ -596,7 +605,7 @@ export default function SceneRoot({ musicTracks }: SceneRootProps) {
           {sceneReady ? (
             <div
               className={`pointer-events-none absolute inset-0 z-20 ${
-                coarsePointer ? "p-2.5" : "p-4 sm:p-8"
+                coarsePointer ? "hud-pad-touch" : "hud-pad-pointer"
               }`}
             >
               <header className="flex items-start justify-between gap-2">
@@ -702,14 +711,14 @@ export default function SceneRoot({ musicTracks }: SceneRootProps) {
               {coarsePointer ? (
                 <>
                   {seated ? (
-                    <p className="pointer-events-none absolute inset-x-0 bottom-8 flex justify-center px-4">
+                    <p className="pointer-events-none absolute inset-x-0 hud-bottom flex justify-center px-4">
                       <span className="rounded-md border border-[#ffe1a8]/70 bg-[#c99b52]/90 px-3 py-1 text-center text-[0.7rem] font-semibold tracking-wide text-white shadow-lg">
                         {CONTENT.ui.prompts.standCoarse}
                       </span>
                     </p>
                   ) : null}
 
-                  <div className="pointer-events-auto absolute bottom-8 left-8">
+                  <div className="pointer-events-auto absolute hud-thumb-left">
                     <TouchJoystick
                       inputRef={moveInputRef}
                       label={CONTENT.ui.touch.move}
@@ -717,7 +726,7 @@ export default function SceneRoot({ musicTracks }: SceneRootProps) {
                     />
                   </div>
 
-                  <div className="absolute bottom-8 right-8 flex items-end gap-3">
+                  <div className="absolute hud-thumb-right flex items-end gap-3">
                     <div className="pointer-events-auto">
                       <TouchJoystick
                         inputRef={lookInputRef}
@@ -736,7 +745,7 @@ export default function SceneRoot({ musicTracks }: SceneRootProps) {
                   </div>
                 </>
               ) : (
-                <div className="absolute inset-x-0 bottom-0 flex items-end gap-3 px-4 pb-4 sm:px-8 sm:pb-8">
+                <div className="absolute inset-x-0 bottom-0 flex items-end gap-3 hud-bottom-bar">
                   <div className="hidden shrink-0 lg:block lg:w-80">
                     <StatsMonitor />
                   </div>

@@ -1,4 +1,6 @@
 import SceneRoot from "@/scene/SceneRoot";
+import { FullscreenOnTouch } from "@/components/FullscreenOnTouch";
+import { PwaRegistration } from "@/components/PwaRegistration";
 import { CONTENT } from "@/content/config";
 import { getMusicTracks } from "@/content/music";
 import { ROOMS, START_ROOM } from "@/content/rooms";
@@ -28,6 +30,8 @@ export default function Home() {
       </div>
 
       <SceneRoot musicTracks={musicTracks} />
+      <FullscreenOnTouch />
+      <PwaRegistration />
     </main>
   );
 }
