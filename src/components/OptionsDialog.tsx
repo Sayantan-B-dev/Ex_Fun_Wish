@@ -6,6 +6,8 @@ import type { RoomContent } from "@/content/rooms";
 import type { CameraLook } from "@/scene/PlayerControls";
 import type { QualityLevel } from "@/scene/SceneRoot";
 import { MouseIcon } from "./ClickHint";
+import { InstallApp } from "./InstallApp";
+import { LiveAge } from "./LiveAge";
 import { MusicControls } from "./MusicControls";
 import { ProfileAvatar, ProfileFacts } from "./ProfileCard";
 
@@ -188,6 +190,7 @@ export function OptionsDialog({
               >
                 <ProfileAvatar lookRef={cameraLookRef} interactive />
               </div>
+              <LiveAge layout="row" dense className="w-full max-w-56" />
               <p className="text-[0.75rem] uppercase tracking-[0.16em] text-[#f6ebdd]/35">
                 {CONTENT.ui.menu.dragAvatar}
               </p>
@@ -278,6 +281,10 @@ export function OptionsDialog({
               <button type="button" onClick={onReset} className={secondaryButton}>
                 {CONTENT.ui.menu.reset}
               </button>
+            </div>
+
+            <div className="mt-4 empty:hidden">
+              <InstallApp />
             </div>
           </section>
 

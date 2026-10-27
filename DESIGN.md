@@ -152,7 +152,7 @@ Use art direction first, effects second.
 - Keep image crop/fit configurable. Use consistent frame ratios unless the photograph makes another ratio clearly better.
 - Show a tasteful placeholder while an image loads. A failed picture should not make the frame disappear.
 - Use descriptive filenames and alt text where the content is represented in HTML. Avoid adding invented personal details or generic filler messages.
-- Typography is a single typeface across the project — **Montenegrin Gothic One**, loaded with the Google Fonts `<link>` embed in `layout.tsx`. Every font utility (`font-sans`, `font-display`, `font-mono`, `font-script`) resolves to it, and 3D wall and caption text draws from the same family; text carries a small drop shadow so light copy stays readable over bright walls.
+- Typography is a single typeface across the project — **Montenegrin Gothic One**, self-hosted in `public/fonts/` and declared in `globals.css`, then preloaded in `layout.tsx`. Every font utility (`font-sans`, `font-display`, `font-mono`, `font-script`) resolves to it, and 3D wall and caption text draws from the same family; text carries a small drop shadow so light copy stays readable over bright walls.
 - Overlays (menu, pause prompt, profile card, HUD chips) use frosted glass: translucent dark fill, backdrop blur, thin light border and a soft inner highlight. Corners stay sharp — panels `rounded-lg`, buttons and chips `rounded-md` — not pill-shaped.
 
 ## 11. Door interaction and transitions
@@ -211,6 +211,8 @@ Keep the HTML shell server-rendered by Next.js and the 3D layer client-only. A v
 - Keep first-paint styling (background, loading copy, fallback) in plain HTML/CSS/Tailwind; do not depend on the canvas mounting to look finished.
 - The 3D scene may hydrate a moment after the shell. Avoid large layout shifts when it appears.
 - Static deployment is the default assumption. Self-host fonts, textures, models, and environment maps under `public/` and keep their URLs compatible with `basePath`.
+- The site is installable as a PWA: `src/app/manifest.ts` declares landscape fullscreen with a standalone fallback, `public/sw.js` caches the shell and opened rooms for offline use, and `src/components/InstallApp.tsx` offers the browser prompt in the menu. Registration is production-only so the dev server never serves stale chunks.
+- On a coarse pointer, `src/components/FullscreenOnTouch.tsx` requests fullscreen and a landscape orientation lock from the first real touch, never on page load. An installed PWA skips the request, and the room skips its orientation reload while fullscreen is active so the one-shot gesture is not lost.
 - Page title and description belong in Next.js metadata. They should describe the experience in plain language, with no AI branding.
 
 ## 16. Implementation architecture
@@ -231,9 +233,9 @@ src/app/page.tsx                  server component, hidden page heading, static 
        │         └─ Door          procedural glossy door, destination label, hinge swing
        ├─ src/scene/assets.ts    scoped index, per-room readiness, texture cap, caches
        ├─ IntroOverlay            HTML intro and real asset progress until the scene is warm
-       ├─ OptionsDialog           Esc menu: profile, settings (incl. FOV), controls
+       ├─ OptionsDialog           Esc menu: profile and live age, settings, controls
        ├─ PauseOverlay            paused prompt: blurred room, click to interact, menu shortcut
-       ├─ ProfileCard             camera-following model, name, date of birth, cakes eaten, menu
+       ├─ ProfileCard             live age under the card, camera-following model, name, date of birth, cakes eaten, menu
        └─ HTML overlay            header, progress, control hint, cake prompt, status
 
 src/content/rooms.ts              room data and navigation graph
@@ -252,4 +254,4 @@ src/tests/rooms.test.ts           loop, label, and placeholder checks
 
 **Content changes:** copy, captions, palettes, text colours, photo paths, and destinations belong in `rooms.ts`, not in the room geometry. Frame layout lives in the room components; shared layout and materials belong in `components/`. Each frame may carry an `image` path served from `public/`; it enters the shared preload pass, is downscaled before the room mounts, and keeps showing its flat placeholder colour if the file is missing. An animated frame is authored as a GIF in `assets/frames/` and shipped as a short `.mp4` clip next to the stills: the loader recognises the clip by its extension, downloads it with the rest of the intro, and `PictureFrame` plays it through a `VideoTexture` on an element parked in the page, because a GIF used as a texture source stops advancing on one frame on phones while every browser decodes a clip on the media pipeline. The demo files currently sit under `public/images/room*/`; real photos can live under `public/assets/rooms/` instead, as long as the path in `rooms.ts` matches.
 
-**Checks:** `npm run test` covers the navigation loop, door labels, photo paths, profile content, model references, the full music folder and interaction-sound paths; `npm run lint` and `npm run build` cover types, the client/server boundary, and static prerendering.
+**Checks:** `npm run test` covers the navigation loop, door labels, photo paths, profile dates and live age, model references, the full music folder and interaction-sound paths; `npm run lint` and `npm run build` cover types, the client/server boundary, and static prerendering.

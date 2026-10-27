@@ -161,6 +161,15 @@ npm run build
 
 The dev server runs at `http://localhost:3000`. The actual `package.json` scripts are the source of truth. If the repository uses different scripts, run those instead of adding duplicate commands.
 
+The profile reads its name and birth date from `.env`:
+
+```bash
+NEXT_PUBLIC_PROFILE_NAME="Koyel Ghosh"
+NEXT_PUBLIC_PROFILE_DOB="28/10/2005"
+```
+
+The date accepts `DD/MM/YYYY` or `YYYY-MM-DD` and is read as local midnight for the live age counter.
+
 ## Testing checklist
 
 After every feature group:

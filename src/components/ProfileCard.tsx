@@ -15,6 +15,7 @@ import { getMergedModel } from "@/scene/assets";
 import { CONTENT } from "@/content/config";
 import { MODELS } from "@/content/models";
 import type { CameraLook } from "@/scene/PlayerControls";
+import { LiveAge } from "./LiveAge";
 
 const PLAYER_MODEL = MODELS.player;
 const MAX_TILT = 0.9;
@@ -270,20 +271,23 @@ export function ProfileCard({
 }: ProfileCardProps) {
   if (compact) {
     return (
-      <div
-        role="button"
-        tabIndex={0}
-        aria-label={CONTENT.ui.profileFacts.openMenu}
-        onClick={onOpenOptions}
-        onKeyDown={(event) => {
-          if (event.key !== "Enter" && event.key !== " ") return;
-          event.preventDefault();
-          onOpenOptions();
-        }}
-        className="glass pointer-events-auto flex h-24 w-24 cursor-pointer touch-none items-center justify-center overflow-hidden rounded-lg p-1.5 transition hover:border-[#c99b52] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f6ebdd] active:scale-95"
-      >
-        <div className="h-full w-full overflow-hidden rounded-md bg-[#0b0b12]/80">
-          <ProfileAvatar lookRef={cameraLookRef} />
+      <div className="flex flex-col items-end gap-1">
+        <LiveAge layout="stacked" compact className="w-24" />
+        <div
+          role="button"
+          tabIndex={0}
+          aria-label={CONTENT.ui.profileFacts.openMenu}
+          onClick={onOpenOptions}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter" && event.key !== " ") return;
+            event.preventDefault();
+            onOpenOptions();
+          }}
+          className="glass pointer-events-auto flex h-24 w-24 cursor-pointer touch-none items-center justify-center overflow-hidden rounded-lg p-1.5 transition hover:border-[#c99b52] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f6ebdd] active:scale-95"
+        >
+          <div className="h-full w-full overflow-hidden rounded-md bg-[#0b0b12]/80">
+            <ProfileAvatar lookRef={cameraLookRef} />
+          </div>
         </div>
       </div>
     );
@@ -304,6 +308,8 @@ export function ProfileCard({
           />
         </div>
       </div>
+
+      <LiveAge layout="row" className="w-full" />
 
       <button
         type="button"
