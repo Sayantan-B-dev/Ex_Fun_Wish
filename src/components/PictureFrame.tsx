@@ -13,8 +13,10 @@ import {
   CanvasTexture,
   LinearFilter,
   PlaneGeometry,
+  Raycaster,
   SRGBColorSpace,
   Vector3,
+  type Mesh,
 } from "three";
 import { Model } from "./Model";
 import { WallText } from "./WallText";
@@ -169,6 +171,24 @@ function usePhotoTexture(url: string) {
   }, [source, url]);
 }
 
+/**
+ * Browsers pause GIF frames for images they never render, and a plain LAN
+ * address has no WebCodecs decoder. Parking a 1px copy in the document keeps
+ * the source image advancing while the fallback blits it into the texture.
+ */
+function parkGifInDocument(image: HTMLImageElement) {
+  const previousStyle = image.getAttribute("style");
+  image.style.cssText =
+    "position: fixed; left: 0; top: 0; width: 1px; height: 1px; opacity: 0.01; pointer-events: none;";
+  document.body.appendChild(image);
+
+  return () => {
+    image.remove();
+    if (previousStyle === null) image.removeAttribute("style");
+    else image.setAttribute("style", previousStyle);
+  };
+}
+
 function FramePhoto({
   url,
   width,
@@ -321,6 +341,15 @@ function FramePhoto({
     };
   }, [photo, url]);
 
+  // The fallback path can only blit frames the browser keeps advancing, and
+  // WebCodecs is missing on a plain LAN address or can refuse an authored GIF.
+  // Parking the image covers both cases; the decoder path ignores it.
+  useEffect(() => {
+    const image = photo.image;
+    if (!image || !photo.canvas) return;
+    return parkGifInDocument(image);
+  }, [photo]);
+
   useFrame((_, delta) => {
     // The decoder owns the canvas while it runs; this path is the fallback.
     if (decoderRef.current) return;
@@ -434,7 +463,12 @@ export function PictureFrame({
   const [hovered, setHovered] = useState(false);
   const [near, setNear] = useState(false);
   const [pinned, setPinned] = useState(false);
+  const [aimed, setAimed] = useState(false);
   const nearRef = useRef(false);
+  const hitRef = useRef<Mesh>(null);
+  const aimRay = useRef(new Raycaster());
+  const aimDirection = useRef(new Vector3());
+  const aimedRef = useRef(false);
 
   // Distance is re-checked on pointer movement instead of every frame, so the
   // scene never pushes React state from the render loop. Pointer movement fires
@@ -447,7 +481,28 @@ export function PictureFrame({
     setNear(closeBy);
   };
 
-  const showCaption = Boolean(caption) && near && (hovered || pinned);
+  // Hover is mouse-only, so the crosshair also reveals a frame's caption when
+  // the visitor is close enough to read it.
+  useFrame(() => {
+    const hit = hitRef.current;
+    if (!hit) return;
+
+    const closeBy =
+      camera.position.distanceTo(framePosition) < CAPTION_RANGE;
+    let next = false;
+
+    if (closeBy) {
+      camera.getWorldDirection(aimDirection.current);
+      aimRay.current.set(camera.position, aimDirection.current);
+      next = aimRay.current.intersectObject(hit, false).length > 0;
+    }
+
+    if (next === aimedRef.current) return;
+    aimedRef.current = next;
+    setAimed(next);
+  });
+
+  const showCaption = Boolean(caption) && (pinned || aimed || (near && hovered));
   const captionHeight = height * CAPTION_HEIGHT_RATIO;
   const mouldingWidth = width + 0.3;
   const mouldingHeight = height + 0.3;
@@ -525,6 +580,7 @@ export function PictureFrame({
 
       {/* Invisible hit plane so the whole frame is one hover target. */}
       <mesh
+        ref={hitRef}
         position={[0, 0, 0.09]}
         onPointerOver={(event) => {
           event.stopPropagation();
