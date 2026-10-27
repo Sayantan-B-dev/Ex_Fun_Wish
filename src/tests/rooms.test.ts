@@ -52,7 +52,7 @@ describe("room navigation", () => {
     expect(ROOM_ORDER.map(getDoorLabel)).toEqual([
       "Continue to Birthday Girl",
       "Enter Make a Wish",
-      "Begin Homegirl HQ",
+      "Begin BossGirl HQ",
     ]);
   });
 

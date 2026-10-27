@@ -1,4 +1,4 @@
-# Homegirl HQ
+# BossGirl HQ
 
 A small, browser-based 3D birthday experience with three connected rooms. The mood is a stylized anime-inspired interior with believable materials, warm lighting, and selective reflections. The project is intentionally frontend-only and should stay easy to edit.
 
@@ -9,14 +9,14 @@ The repository is scaffolded with Next.js 16 (App Router, TypeScript, Tailwind C
 The visitor starts inside the first room. Each room has one visible door. The door label tells the visitor which room comes next, and activating the door transitions to that room.
 
 ```text
-Homegirl HQ  ->  Birthday Girl  ->  Make a Wish
+BossGirl HQ  ->  Birthday Girl  ->  Make a Wish
       ^                                      |
       |______________________________________|
 ```
 
 | Room | Purpose | Content examples |
 | --- | --- | --- |
-| `greatness` | Celebrate the homegirl | Photos, memories, qualities, a short introduction |
+| `greatness` | Celebrate the BossGirl | Photos, memories, qualities, a short introduction |
 | `birthday` | The birthday moment | Birthday title, celebratory images, decorations, warm lighting |
 | `wishes` | Personal messages | Wishes, notes, pictures, messages from friends and family |
 

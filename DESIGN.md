@@ -59,7 +59,7 @@ Avoid pure white lighting and pure black shadows everywhere. Warm lights and coo
 
 ## 5. Room-by-room direction
 
-### Room 1 — Homegirl HQ
+### Room 1 — BossGirl HQ
 
 **Mood:** a small personal gallery at golden hour; meaningful, composed, quietly special.
 
@@ -97,7 +97,7 @@ Suggested door label: **“Enter Make a Wish”**.
 - Light the text and message surfaces evenly enough to remain readable.
 - The route back to Room 1 should still be obvious; this is a loop, not a dead end.
 
-Suggested door label: **“Begin Homegirl HQ”**.
+Suggested door label: **“Begin BossGirl HQ”**.
 
 ## 6. Lighting
 
