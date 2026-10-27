@@ -10,31 +10,31 @@ const ROOMS_COPY = {
     eyebrow: "Room one",
     title: "Aura overloaded!",
     intro: "Looks like I was able to trap a soul eating goddess for few moments!",
-    doorLead: "Continue",
+    doorLead: "Aaaannddd!!!!",
     frames: [
       {
         id: "greatness-01",
         caption: "Hehe! You got trapped here in this multiverse!!!",
         tone: "#d8c4a4",
-        image: "/images/room1/room1_1.gif",
+        image: "/images/room1/room1_1.mp4",
       },
       {
         id: "greatness-02",
-        caption: "I know you will break through with your mighty power but it's still worth it.",
+        caption: "I know you'll break through with your mighty power, but it's still worth it.",
         tone: "#9fae9d",
-        image: "/images/room1/room1_2.gif",
+        image: "/images/room1/room1_2.mp4",
       },
       {
         id: "greatness-03",
-        caption: "Feel free to move around! I've tried my best to make this temporary cage fun for a few seconds.",
+        caption: "Feel free to move around! I've tried my best to make this temporary cage fun, even if only for a few seconds.",
         tone: "#c5a8a0",
-        image: "/images/room1/room1_3.gif",
+        image: "/images/room1/room1_3.mp4",
       },
     ],
     notes: [
       {
         id: "greatness-note-1",
-        label: "For my BossGirl",
+        label: "For The BossLady",
         message:
           "Thanks for the s! No fr, it's been exactly 2 months of nonstop yapping about absolutely nothing and everything. And the roasts! Oh boy! Yeah, I definitely earned those lol. Alright, let's meet in the next room, I guess.",
       },
@@ -44,19 +44,25 @@ const ROOMS_COPY = {
     eyebrow: "Room two",
     title: "Birthday Girl!!!!!",
     intro: "HAPPY FREAKING BIRTHDAY TO YOU!!!! MAY THE BEST THINGS KEEP HAPPENING TO YOU!!!!",
-    doorLead: "Enter",
+    doorLead: "Wait, there's more?",
     frames: [
       {
         id: "birthday-01",
-        caption: "28=2+8=10=1+0=1, well even the day itself has too much aura.",
+        caption: "28=2+8=10=1+0=1, even the day itself has too much aura.",
         tone: "#f3d1b8",
-        image: "/images/room2/room2_1.gif",
+        image: "/images/room2/room2_1.mp4",
       },
       {
         id: "birthday-02",
-        caption: "Eat that damn cake already, before it ends up in my stomach.",
+        caption: "Eat that damn cake already, before it ends up in my stomach. And if you've already eaten it? eat another one!",
         tone: "#e7b2a5",
-        image: "/images/room2/room2_2.gif",
+        image: "/images/room2/room2_2.mp4",
+      },
+      {
+        id: "birthday-03",
+        caption: "This you?",
+        tone: "#f2cfae",
+        image: "/images/room2/room2_3.mp4",
       },
     ],
     notes: [],
@@ -64,26 +70,26 @@ const ROOMS_COPY = {
   wishes: {
     eyebrow: "Room three",
     title: "'She was a fairyyy'",
-    intro: "A few notes from my side.",
-    doorLead: "Begin",
+    intro: "I've left you a few notes on the table...",
+    doorLead: "Back to Room One",
     frames: [
       {
         id: "wishes-01",
-        caption: "Wishing you many happy returns of the day! MORE THAN 1000 yeaars! Become an high elf lol.",
+        caption: "Wishing you many happy returns of the day! MORE THAN 1,000 YEARS! Become a high elf, lol.",
         tone: "#e7dcf2",
-        image: "/images/room3/room3_1.gif",
+        image: "/images/room3/room3_1.mp4",
       },
       {
         id: "wishes-02",
-        caption: "Keep being awesome! Btw, aura loan me mil sakta hai? Interest rate kitna hai? Aise business loss mein hi jaana hai mera, btw.",
+        caption: "Keep being awesome! Btw, aura loan pe mil sakta hai kya? Interest rate kitna hai? Aise toh mera business loss mein hi jayega.",
         tone: "#d5c7e3",
-        image: "/images/room3/room3_2.gif",
+        image: "/images/room3/room3_2.mp4",
       },
       {
         id: "wishes-03",
-        caption: "I'm so honored that you've let me successfully waste some of your time by making you read my 'God knows what' ahh texts.",
+        caption: "I'm so honored that you've let me waste some of your time making you read my 'god-knows-what' ahh texts.",
         tone: "#f0e6d4",
-        image: "/images/room3/room3_3.gif",
+        image: "/images/room3/room3_3.mp4",
       },
     ],
     notes: [
@@ -91,19 +97,19 @@ const ROOMS_COPY = {
         id: "wishes-note-1",
         label: "You're dope af fr!",
         message:
-          "I hope you overcome any kind of pain with ease. Matter of fact, I hope you don't have to face any of it at all. But, as we know, life gets shitty sometimes. Still, you'll be fine, I believe it. I hope you heal from the things you don't want to remember. Your name symbolizes one of nature’s most beautiful creations, well you carry that aura with you anyway! (But please don't shout 'kuoo… kuoo…' right now. lol, I can already hear 'mere kimchi kore debo'.)",
+          "I hope you overcome any kind of pain with ease. Matter of fact, I hope you don't have to face any of it at all. But, as we know, life gets shitty sometimes. Still, you'll be fine, I believe it. I hope you heal from the things you don't want to remember. Your name symbolizes one of nature’s most beautiful creations, Well... you carry that aura with you anyway! (But please don't shout 'kuoo… kuoo…' right now. lol, I can already hear 'mere kimchi kore debo'.)",
       },
       {
         id: "wishes-note-2",
         label: "Facts tho",
         message:
-          "Jokes apart! You really inspire me a lot, ngl. Yeah, sometimes you seem scary, but that's the best part about you because you don't sugarcoat things. And that's one of the many reasons why talking to you feels so light.",
+          "Jokes aside! You really inspire me a lot, ngl. Yeah, sometimes you seem scary, but that's the best part about you because you don't sugarcoat things. And that's one of the many reasons why talking to you feels so light.",
       },
       {
         id: "wishes-note-3",
         label: "See ya!",
         message:
-          "Well, wishing you an extreamly great health for the year ahead and next and next! I never run out of yapping and i will be very happy to discuss those meaningless random sentences with you! Again, happy birthday!",
+          "Well, wishing you extreamly great health for the year ahead and next and next! I never run out of yapping and i will be very happy to discuss those meaningless random sentences with you! Again, happy birthday!",
       },
     ],
   },
@@ -156,7 +162,7 @@ const UI = {
     ariaLabel: "Rotate your device",
     eyebrow: "Landscape only",
     title: "Please rotate your phone",
-    body: "This room is built for landscape. Turn your device sideways, or open it on a bigger screen.",
+    body: "This room is built for landscape. Turn your device sideways, or open it on a bigger screen (recommanded) for better experience.",
     reloading: "The room reloads automatically once you rotate.",
   },
   pause: {
@@ -223,16 +229,23 @@ const UI = {
     move: "Move",
     look: "Look around",
   },
+  cinema: {
+    label: "CINEMA",
+  },
   hud: {
-    greeting: "For my BossGirl",
+    greeting: "For The BossLady",
     roomProgressAria: "Room progress",
     roomOf: (index: number, total: number) => `Room ${index} of ${total}`,
     balloonsPopped: "Balloons popped",
-    movementFine: "WASD walk · Space jumps · E enters · Esc menu",
+    movementFine: "WASD walk · Space jumps · Shift runs · Esc menu",
     doorPress: "Press",
     doorToEnter: "to enter",
   },
   prompts: {
+    cinemaFine: "Click to start the show",
+    cinemaCoarse: "Tap to start the show",
+    cinemaStopFine: "Click to stop the show",
+    cinemaStopCoarse: "Tap to stop the show",
     petCoarse: "Tap to pet",
     petFine: "Click the cat to pet",
     note: "Click to read the note",

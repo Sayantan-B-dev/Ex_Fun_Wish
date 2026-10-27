@@ -31,16 +31,34 @@ export type AssetState = {
   failed: number;
 };
 
+const FRAME_URLS: readonly string[] = [
+  ...new Set(
+    ROOM_ORDER.flatMap((id) =>
+      ROOMS[id].frames.flatMap((frame) => (frame.image ? [frame.image] : [])),
+    ),
+  ),
+];
+
+/**
+ * A still frame is a texture; an animated one is a short clip that the loader
+ * downloads like a track. Both keep their authored name in `rooms.ts`/`config`.
+ */
+const VIDEO_EXTENSIONS = /\.(mp4|webm|m4v|mov)$/i;
+
+export function isVideoUrl(url: string) {
+  return VIDEO_EXTENSIONS.test(url.split("?")[0]);
+}
+
+const VIDEO_URLS = FRAME_URLS.filter(isVideoUrl);
+
 const IMAGE_URLS: readonly string[] = [
   ...new Set([
     ...ROOM_ORDER.map((id) => ROOMS[id].wallTexture),
-    ...ROOM_ORDER.flatMap((id) =>
-      ROOMS[id].frames.flatMap((frame) => (frame.image ? [frame.image] : [])),
-    ),
+    ...FRAME_URLS.filter((url) => !isVideoUrl(url)),
   ]),
 ];
 
-const ASSET_URLS = [...MODEL_URLS, ...IMAGE_URLS];
+const ASSET_URLS = [...MODEL_URLS, ...IMAGE_URLS, ...VIDEO_URLS];
 
 /** 1024² source textures are capped here so huge skyboxes stay affordable. */
 export const MODEL_TEXTURE_SIZE = 1024;
@@ -49,8 +67,9 @@ const IMAGE_TEXTURE_SIZE = 1024;
 const modelCache = new Map<string, Object3D>();
 const animationCache = new Map<string, readonly AnimationClip[]>();
 const imageCache = new Map<string, Texture>();
-const musicCache = new Map<string, string>();
-const musicRequests = new Map<string, Promise<void>>();
+/** Downloaded tracks and clips: the blob URL is what actually plays. */
+const mediaCache = new Map<string, string>();
+const mediaRequests = new Map<string, Promise<void>>();
 const preparedCache = new Map<string, Object3D>();
 const mergedCache = new Map<string, Object3D>();
 const optimisedTextures = new WeakMap<Texture, Texture>();
@@ -233,9 +252,9 @@ async function runPreload(musicUrls: readonly string[]) {
     }
   };
 
-  const loadMusic = async (url: string) => {
+  const loadMedia = async (url: string) => {
     try {
-      await cacheMusicFile(url, (loaded) => report(url, loaded));
+      await cacheMediaFile(url, (loaded) => report(url, loaded));
     } catch (error) {
       failed += 1;
       console.warn(`Could not load ${url}`, error);
@@ -248,7 +267,8 @@ async function runPreload(musicUrls: readonly string[]) {
     [
       ...MODEL_URLS.map((url) => () => loadModel(url)),
       ...IMAGE_URLS.map((url) => () => loadImage(url)),
-      ...musicUrls.map((url) => () => loadMusic(url)),
+      ...VIDEO_URLS.map((url) => () => loadMedia(url)),
+      ...musicUrls.map((url) => () => loadMedia(url)),
     ],
     limit,
   );
@@ -282,13 +302,13 @@ export function getImageTexture(url: string) {
   return texture;
 }
 
-async function cacheMusicFile(
+async function cacheMediaFile(
   url: string,
   onProgress?: (loaded: number) => void,
 ) {
-  if (musicCache.has(url)) return;
+  if (mediaCache.has(url)) return;
 
-  const pending = musicRequests.get(url);
+  const pending = mediaRequests.get(url);
   if (pending) {
     await pending;
     return;
@@ -314,14 +334,14 @@ async function cacheMusicFile(
     }
 
     const blob = reader ? new Blob(chunks, { type }) : await response.blob();
-    musicCache.set(url, URL.createObjectURL(blob));
+    mediaCache.set(url, URL.createObjectURL(blob));
   })();
 
-  musicRequests.set(url, request);
+  mediaRequests.set(url, request);
   try {
     await request;
   } finally {
-    musicRequests.delete(url);
+    mediaRequests.delete(url);
   }
 }
 
@@ -330,7 +350,7 @@ export async function preloadMusic(urls: readonly string[]) {
   await Promise.all(
     urls.map(async (url) => {
       try {
-        await cacheMusicFile(url);
+        await cacheMediaFile(url);
       } catch (error) {
         console.warn(`Could not preload music ${url}`, error);
       }
@@ -339,8 +359,16 @@ export async function preloadMusic(urls: readonly string[]) {
 }
 
 /** Prefer the already-downloaded blob; fall back to the network URL on failure. */
+function getMediaUrl(url: string) {
+  return mediaCache.get(url) ?? url;
+}
+
 export function getMusicPlaybackUrl(url: string) {
-  return musicCache.get(url) ?? url;
+  return getMediaUrl(url);
+}
+
+export function getVideoUrl(url: string) {
+  return getMediaUrl(url);
 }
 
 function prepareKey(url: string, options: PrepareOptions) {
