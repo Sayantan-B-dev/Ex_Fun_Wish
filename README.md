@@ -1,4 +1,4 @@
-# BossGirl HQ
+# BossLady HQ
 
 A small, browser-based 3D birthday experience with three connected rooms. The mood is a stylized anime-inspired interior with believable materials, warm lighting, and selective reflections. The project is intentionally frontend-only and should stay easy to edit.
 
@@ -9,14 +9,14 @@ The repository is scaffolded with Next.js 16 (App Router, TypeScript, Tailwind C
 The visitor starts inside the first room. Each room has one visible door. The door label tells the visitor which room comes next, and activating the door transitions to that room.
 
 ```text
-BossGirl HQ  ->  Birthday Girl  ->  Make a Wish
+BossLady HQ  ->  Birthday Girl  ->  Make a Wish
       ^                                      |
       |______________________________________|
 ```
 
 | Room | Purpose | Content examples |
 | --- | --- | --- |
-| `greatness` | Celebrate the BossGirl | Photos, memories, qualities, a short introduction |
+| `greatness` | Celebrate the BossLady | Photos, memories, qualities, a short introduction |
 | `birthday` | The birthday moment | Birthday title, celebratory images, decorations, warm lighting |
 | `wishes` | Personal messages | Wishes, notes, pictures, messages from friends and family |
 
@@ -24,7 +24,9 @@ The first version uses a portal-style room transition. It does not need corridor
 
 Every audio file in `public/music` joins the root playlist automatically, in alphabetical order. Only the opening track loads with the rest of the intro; while a track plays, the next two fetch quietly in the background. Playback keeps running across room changes and loops back to the start. Browsers block autoplay, so the first click or key press starts it. The Esc menu shows the current track with previous, play/pause, next, mute, a seek timer and a volume slider.
 
-The first room's cats wander around the floor. Move close to one to see a prompt, then click or tap it to hear a yipee and pet it. The birthday room scatters two hundred bouncy balls, and aiming at a balloon body shows its pop prompt; a click or a tap then pops it with a spark and a fresh balloon in return; a small counter tracks how many you have popped. The wishes room hangs softly outlined cats that drift through the air and spin when you look directly at their bodies, adding the oiia loop over the music. Walking plays a quiet footstep loop that stops when you do.
+The first room's cats wander around the floor. Move close to one to see a prompt, then click it to hear a yipee and pet it. Several cats can be petted at the same time, and each one stays itself for a couple of seconds afterwards. On a phone the prompt and the tap are not needed at all: the cat you are looking at changes on its own. The birthday room scatters two hundred bouncy balls, and aiming at a balloon body shows its pop prompt; a click or a tap then pops it with a spark and a fresh balloon in return; a small counter tracks how many you have popped. The wishes room hangs softly outlined cats that drift through the air and spin when you look directly at their bodies, adding the oiia loop over the music. A red button on the wall beside that room's door starts a looping film on a screen hanging in the space past the balcony glass, and the picture lights the room while it plays; press the button again to pause it. The film streams in as it plays and nothing is downloaded before the button is pressed, and it plays slightly quieter than the music. The animated photos on the walls play as short looping clips that load with the rest of the intro, so they move on a phone instead of sitting on one frame. Walking plays a quiet footstep loop that stops when you do.
+
+On a phone, the left stick walks and the right stick looks around, and anything you want to use is a direct tap: balloons, the cake, notes, the film button, the door and the sofa. Both sticks are thumb-sized, and a phone starts with look sensitivity 1.00× and a walk speed of 4 m/s, which Reset puts back.
 
 ## Non-goals for the first version
 

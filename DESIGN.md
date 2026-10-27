@@ -59,7 +59,7 @@ Avoid pure white lighting and pure black shadows everywhere. Warm lights and coo
 
 ## 5. Room-by-room direction
 
-### Room 1 — BossGirl HQ
+### Room 1 — BossLady HQ
 
 **Mood:** a small personal gallery at golden hour; meaningful, composed, quietly special.
 
@@ -97,7 +97,7 @@ Suggested door label: **“Enter Make a Wish”**.
 - Light the text and message surfaces evenly enough to remain readable.
 - The route back to Room 1 should still be obvious; this is a loop, not a dead end.
 
-Suggested door label: **“Begin BossGirl HQ”**.
+Suggested door label: **“Begin BossLady HQ”**.
 
 ## 6. Lighting
 
@@ -226,6 +226,7 @@ src/app/page.tsx                  server component, hidden page heading, static 
        │         ├─ PictureFrame  photo loading, placeholder, hover captions
        │         ├─ Cake          pickup-and-eat beat, then cake respawn
        │         ├─ CakeBurst     random happy-emoji waves after a cake is eaten
+       │         ├─ SpaceTheater  wishes-room button, space screen, picture-driven lights
        │         └─ Door          procedural glossy door, destination label, hinge swing
        ├─ src/scene/assets.ts    one preload pass, real bytes, texture cap, caches
        ├─ IntroOverlay            HTML intro and real asset progress until the scene is warm
@@ -244,6 +245,10 @@ src/tests/rooms.test.ts           loop, label, and placeholder checks
 
 **Root music:** `content/music.ts` scans every audio file in `public/music` at build/start time and sorts it alphabetically; the page passes that playlist to the scene. `scene/assets.ts` downloads only the opening track during the intro and keeps a blob URL for each downloaded file; while a track plays, `scene/useMusic.ts` asks it for only the next two tracks. The same hook owns one persistent audio element so playback survives room changes and loops the playlist. Playback is wanted by default, with a retry on `canplay` and on the first pointer or key gesture because browsers block autoplay. `components/MusicControls.tsx` sits in the Esc menu footer and exposes previous, play/pause, next, mute, the current track, a seek timer and a volume slider. `components/OptionsDialog.tsx` passes those controls through from `SceneRoot`. `scene/useSfx.ts` owns the looping oiia track, the walking loop, and the pet, balloon-pop, cake-eating, cake-summon, book-opening and door effects; the oiia loop plays over the root music without interrupting it.
 
-**Content changes:** copy, captions, palettes, text colours, photo paths, and destinations belong in `rooms.ts`, not in the room geometry. Frame layout lives in the room components; shared layout and materials belong in `components/`. Each frame may carry an `image` path served from `public/`; it enters the shared preload pass, is downscaled before the room mounts, and keeps showing its flat placeholder colour if the file is missing. The demo files currently sit under `public/images/room*/`; real photos can live under `public/assets/rooms/` instead, as long as the path in `rooms.ts` matches.
+**Space cinema:** the wishes room carries a red button on the wall beside its door. Aiming at it and clicking (or tapping it) starts `public/vid/oiiaoiia.mp4` on a screen that hangs in the space beyond the balcony glass, square to the sofa, looping with its own audio track; the same button pauses it. The element and its `VideoTexture` are built on the first press with `preload="none"`, so pressing the button — not the intro — pays for the file, and the browser streams it in range requests instead of waiting for the whole 13 MB: the screen appears on the first decoded frame, and the button blinks faster until then. One point light sits between the glass and the picture, samples the playing frame four times a second for its colour, and follows its brightness every frame, so the room reads as a cinema in space. Its audio sits a tenth below the authored level, so the show stays under the root playlist. While the screen plays, the root playlist is paused and resumes when the screen stops or the room is left.
+
+**Touch controls:** an upright phone gets the rotate panel instead of the room. In landscape, `TouchJoystick` gives a left walk stick and a right look stick, and every interaction is a direct tap on the object or on the room — balloons, the cake, notes, frames, the space cinema button, the door and the sofa all keep their existing tap paths. The seated "tap the room to stand" cue sits at the bottom of the screen, clear of both sticks. Both sticks are 20% larger than the proof-of-concept size so a thumb has something to push, and a coarse pointer starts from look sensitivity 1.00× and walk speed 4 m/s: the defaults are chosen per pointer, and Reset restores the pair that matches the device in hand. The greatness-room cats are the one touch-specific rule: `WanderingCats` changes the cat the crosshair rests on without a tap, while each cat keeps a two-second cooldown as itself and several cats may be changed at once.
+
+**Content changes:** copy, captions, palettes, text colours, photo paths, and destinations belong in `rooms.ts`, not in the room geometry. Frame layout lives in the room components; shared layout and materials belong in `components/`. Each frame may carry an `image` path served from `public/`; it enters the shared preload pass, is downscaled before the room mounts, and keeps showing its flat placeholder colour if the file is missing. An animated frame is authored as a GIF in `assets/frames/` and shipped as a short `.mp4` clip next to the stills: the loader recognises the clip by its extension, downloads it with the rest of the intro, and `PictureFrame` plays it through a `VideoTexture` on an element parked in the page, because a GIF used as a texture source stops advancing on one frame on phones while every browser decodes a clip on the media pipeline. The demo files currently sit under `public/images/room*/`; real photos can live under `public/assets/rooms/` instead, as long as the path in `rooms.ts` matches.
 
 **Checks:** `npm run test` covers the navigation loop, door labels, photo paths, profile content, model references, the full music folder and interaction-sound paths; `npm run lint` and `npm run build` cover types, the client/server boundary, and static prerendering.
