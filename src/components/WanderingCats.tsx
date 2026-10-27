@@ -39,6 +39,15 @@ const CAT_SPOTS: readonly (readonly [number, number])[] = [
   [1.9, 1.2],
   [-4.1, -3.4],
   [3.0, -2.2],
+  [4.15, -4.2],
+  [-4.15, 2.1],
+  [2.0, -3.7],
+  [-1.7, 4.9],
+  [3.9, 0.1],
+  [2.7, 2.9],
+  [-2.4, 0.4],
+  [-0.85, -2.55],
+  [4.0, 4.9],
 ];
 
 type CatState = {
@@ -377,7 +386,7 @@ export function WanderingCats({ onPet }: WanderingCatsProps) {
     <>
       {CAT_SPOTS.map((_, index) => (
         <group
-          key={index}
+          key={`cat-${index}`}
           ref={(node) => {
             groups.current[index] = node;
           }}
