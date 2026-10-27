@@ -17,6 +17,7 @@ import { FURNITURE } from "@/content/layout";
 const FRAME_POSITIONS: [number, number, number][] = [
   [-3.4, 1.62, BACK_WALL_INNER_Z + 0.07],
   [-1.75, 1.62, BACK_WALL_INNER_Z + 0.07],
+  [-0.1, 1.62, BACK_WALL_INNER_Z + 0.07],
 ];
 
 const BALLOON_COUNT = 12;
