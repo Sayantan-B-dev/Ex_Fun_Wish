@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Raycaster,
   Vector2,
+  Vector3,
   type Group,
   type Object3D,
 } from "three";
@@ -21,6 +22,12 @@ const CAT_RADIUS = 0.26;
 const PLAYER_RADIUS = 0.36;
 const PET_RANGE = 1.9;
 const PET_SECONDS = 2.16;
+/** A cat that just changed back stays itself this long before changing again. */
+const PET_COOLDOWN_MS = 2000;
+/** Halfway up the cat, the point the look test aims at. */
+const PET_CENTER_Y = CAT_HEIGHT / 2;
+/** Looking counts as looking at the cat inside this radius of the crosshair. */
+const BODY_RADIUS = 0.34;
 const MAX_SPEED = 0.62;
 // Looking around is a drag; only a still tap pets the cat.
 const TAP_TOLERANCE = 6;
@@ -172,44 +179,66 @@ export function WanderingCats({ onPet }: WanderingCatsProps) {
   const camera = useThree((state) => state.camera);
   const groups = useRef<Array<Group | null>>([]);
   const cats = useRef(createCats());
-  const pettingRef = useRef<number | null>(null);
+  /** Cats showing the animated model. Several may be changed at once. */
+  const pets = useRef(new Set<number>());
+  /** Cats that just changed back and are waiting out their cooldown. */
+  const cooling = useRef(new Set<number>());
+  const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
   const nearestRef = useRef<number | null>(null);
   const raycaster = useRef(new Raycaster());
   const screenCenter = useRef(new Vector2(0, 0));
-  const petTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [pettingIndex, setPettingIndex] = useState<number | null>(null);
+  const forward = useRef(new Vector3());
+  const coarseRef = useRef(false);
+  const [pettingIds, setPettingIds] = useState<readonly number[]>([]);
   const [nearestIndex, setNearestIndex] = useState<number | null>(null);
   const [coarsePointer, setCoarsePointer] = useState(false);
 
   useEffect(() => {
-    setCoarsePointer(window.matchMedia("(pointer: coarse)").matches);
+    const coarse = window.matchMedia("(pointer: coarse)").matches;
+    coarseRef.current = coarse;
+    setCoarsePointer(coarse);
+
+    // The same Set instance lives for the whole mount, so a timer started
+    // after this effect ran is still reachable from the cleanup.
+    const pending = timers.current;
     return () => {
-      if (petTimer.current) clearTimeout(petTimer.current);
+      for (const timer of pending) clearTimeout(timer);
+      pending.clear();
     };
   }, []);
 
   const startPet = useCallback(
     (index: number) => {
-      if (pettingRef.current !== null) return;
+      if (pets.current.has(index) || cooling.current.has(index)) return;
 
-      pettingRef.current = index;
-      setPettingIndex(index);
+      pets.current.add(index);
+      setPettingIds([...pets.current]);
       setNearestIndex(null);
       nearestRef.current = null;
       onPet?.();
 
-      if (petTimer.current) clearTimeout(petTimer.current);
-      petTimer.current = setTimeout(() => {
-        pettingRef.current = null;
-        setPettingIndex(null);
+      const end = setTimeout(() => {
+        timers.current.delete(end);
+        pets.current.delete(index);
+        setPettingIds([...pets.current]);
+        cooling.current.add(index);
+
+        // The cooldown only starts once the cat is itself again, so a cat can
+        // never be rushed straight back into the animated form.
+        const ready = setTimeout(() => {
+          timers.current.delete(ready);
+          cooling.current.delete(index);
+        }, PET_COOLDOWN_MS);
+        timers.current.add(ready);
       }, PET_SECONDS * 1000);
+      timers.current.add(end);
     },
     [onPet],
   );
 
   useEffect(() => {
     const handleClick = (event: MouseEvent) => {
-      if (!document.pointerLockElement || pettingRef.current !== null) return;
+      if (!document.pointerLockElement) return;
 
       const clickable = groups.current.filter(
         (group): group is Group => group !== null,
@@ -256,7 +285,7 @@ export function WanderingCats({ onPet }: WanderingCatsProps) {
     for (let index = 0; index < list.length; index += 1) {
       const cat = list[index];
 
-      if (pettingRef.current !== index) {
+      if (!pets.current.has(index)) {
         const reached =
           Math.hypot(cat.targetX - cat.x, cat.targetZ - cat.z) < 0.28;
         if (time > cat.retargetAt || reached) {
@@ -344,17 +373,14 @@ export function WanderingCats({ onPet }: WanderingCatsProps) {
     for (let index = 0; index < list.length; index += 1) {
       const cat = list[index];
       const group = groups.current[index];
-      const bob =
-        pettingRef.current === index
-          ? 0
-          : Math.sin(time * 2.1 + cat.phase) * 0.012;
+      const petted = pets.current.has(index);
+      const bob = petted ? 0 : Math.sin(time * 2.1 + cat.phase) * 0.012;
 
       if (group) {
         group.position.set(cat.x, bob, cat.z);
 
-        const petting = pettingRef.current === index;
-        if (petting || Math.hypot(cat.vx, cat.vz) > 0.035) {
-          const targetYaw = petting
+        if (petted || Math.hypot(cat.vx, cat.vz) > 0.035) {
+          const targetYaw = petted
             ? Math.atan2(
                 camera.position.x - cat.x,
                 camera.position.z - cat.z,
@@ -364,7 +390,7 @@ export function WanderingCats({ onPet }: WanderingCatsProps) {
             Math.sin(targetYaw - group.rotation.y),
             Math.cos(targetYaw - group.rotation.y),
           );
-          group.rotation.y += turn * Math.min(1, step * (petting ? 10 : 7));
+          group.rotation.y += turn * Math.min(1, step * (petted ? 10 : 7));
         }
       }
 
@@ -372,7 +398,7 @@ export function WanderingCats({ onPet }: WanderingCatsProps) {
         cat.x - camera.position.x,
         cat.z - camera.position.z,
       );
-      if (pettingRef.current === null && distanceToPlayer < nearestDistance) {
+      if (!pets.current.has(index) && distanceToPlayer < nearestDistance) {
         nearestDistance = distanceToPlayer;
         nearest = index;
       }
@@ -381,6 +407,34 @@ export function WanderingCats({ onPet }: WanderingCatsProps) {
     if (nearest !== nearestRef.current) {
       nearestRef.current = nearest;
       setNearestIndex(nearest);
+    }
+
+    // A phone has no cursor to aim with, so a cat that the crosshair sits on
+    // changes on its own. Every cat is judged separately, and the per-cat
+    // cooldown keeps a wandering cat from changing over and over.
+    if (!coarseRef.current) return;
+
+    camera.getWorldDirection(forward.current);
+    for (let index = 0; index < list.length; index += 1) {
+      if (pets.current.has(index) || cooling.current.has(index)) continue;
+
+      const cat = list[index];
+      const dx = cat.x - camera.position.x;
+      const dy = PET_CENTER_Y - camera.position.y;
+      const dz = cat.z - camera.position.z;
+      const distance = Math.hypot(dx, dy, dz);
+      if (distance > PET_RANGE) continue;
+
+      const depth =
+        dx * forward.current.x +
+        dy * forward.current.y +
+        dz * forward.current.z;
+      if (depth <= 0) continue;
+
+      const lateralSq = distance * distance - depth * depth;
+      if (lateralSq > BODY_RADIUS * BODY_RADIUS) continue;
+
+      startPet(index);
     }
   });
 
@@ -401,13 +455,17 @@ export function WanderingCats({ onPet }: WanderingCatsProps) {
           }}
         >
           <Model
-            url={pettingIndex === index ? PET_MODEL : CAT_MODEL}
+            url={pettingIds.includes(index) ? PET_MODEL : CAT_MODEL}
             size={CAT_HEIGHT}
-            animate={pettingIndex === index}
+            animate={pettingIds.includes(index)}
             shadows={false}
           />
 
-          {nearestIndex === index && pettingIndex === null ? (
+          {/* Looking at a cat is what changes it on touch, so the cue is only
+              for the pointer that has to click. */}
+          {!coarsePointer &&
+          nearestIndex === index &&
+          !pettingIds.includes(index) ? (
             <Html
               position={[0, CAT_HEIGHT + 0.2, 0]}
               center
@@ -415,7 +473,7 @@ export function WanderingCats({ onPet }: WanderingCatsProps) {
               style={{ pointerEvents: "none" }}
             >
               <div className="glass-chip whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium tracking-wide text-[#f6ebdd]">
-                {coarsePointer ? "Tap to pet" : "Click the cat to pet"}
+                Click the cat to pet
               </div>
             </Html>
           ) : null}
