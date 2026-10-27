@@ -18,11 +18,26 @@
 html,
 body {
   height: 100%;
+  overscroll-behavior: none;
 }
 
 /* Larger root size: every rem-based text utility scales up with it. */
 html {
   font-size: 20px;
+}
+
+/* Phones hold the room in landscape, so the HUD, menu and controls shrink
+   together with the root instead of each needing its own scale. */
+@media (pointer: coarse) {
+  html {
+    font-size: 16px;
+  }
+
+  /* A held thumb should turn the view, not select a chip or pop a callout. */
+  body {
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
 }
 
 body {
@@ -32,6 +47,7 @@ body {
   font-optical-sizing: auto;
   /* Small shadow keeps light text readable over bright wall areas. */
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* Frosted surfaces: overlays stay readable while the room shows through. */

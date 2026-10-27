@@ -163,9 +163,8 @@ export function ProfileAvatar({
 
   return (
     <div
-      className={`h-full w-full ${
-        interactive ? "cursor-grab touch-none active:cursor-grabbing" : ""
-      }`}
+      className={`h-full w-full ${interactive ? "cursor-grab touch-none active:cursor-grabbing" : ""
+        }`}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
@@ -216,9 +215,8 @@ export function ProfileFacts({
           {labels.name}
         </dt>
         <dd
-          className={`break-words font-script text-lg leading-5 text-[#f6ebdd] ${
-            stacked ? "" : "min-w-0 truncate text-right"
-          }`}
+          className={`break-words font-script text-lg leading-5 text-[#f6ebdd] ${stacked ? "" : "min-w-0 truncate text-right"
+            }`}
         >
           {CONTENT.profile.name}
         </dd>
@@ -228,11 +226,20 @@ export function ProfileFacts({
           {labels.dateOfBirth}
         </dt>
         <dd
-          className={`break-words font-mono text-sm text-[#f6ebdd] ${
-            stacked ? "" : "min-w-0 truncate text-right"
-          }`}
+          className={`break-words font-mono text-sm text-[#f6ebdd] ${stacked ? "" : "min-w-0 truncate text-right"
+            }`}
         >
           {CONTENT.profile.dateOfBirth}
+        </dd>
+      </div>
+      <div className={row}>
+        <dt className="text-[0.75rem] uppercase tracking-[0.18em] text-[#f6ebdd]/40">
+          Aura
+        </dt>
+        <dd
+          className={`break-words font-mono text-sm text-[#f6ebdd]`}
+        >
+          {CONTENT.profile.aura}
         </dd>
       </div>
       <div className="flex items-baseline justify-between gap-2">
@@ -251,13 +258,37 @@ type ProfileCardProps = {
   cameraLookRef: { current: CameraLook };
   cakesEaten: number;
   onOpenOptions: () => void;
+  /** Touch layout: the model alone is the menu button. */
+  compact?: boolean;
 };
 
 export function ProfileCard({
   cameraLookRef,
   cakesEaten,
   onOpenOptions,
+  compact = false,
 }: ProfileCardProps) {
+  if (compact) {
+    return (
+      <div
+        role="button"
+        tabIndex={0}
+        aria-label={CONTENT.ui.profileFacts.openMenu}
+        onClick={onOpenOptions}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault();
+          onOpenOptions();
+        }}
+        className="glass pointer-events-auto flex h-24 w-24 cursor-pointer touch-none items-center justify-center overflow-hidden rounded-lg p-1.5 transition hover:border-[#c99b52] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f6ebdd] active:scale-95"
+      >
+        <div className="h-full w-full overflow-hidden rounded-md bg-[#0b0b12]/80">
+          <ProfileAvatar lookRef={cameraLookRef} />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex w-full flex-col items-end gap-2">
       <div className="glass w-full rounded-lg p-3 sm:p-3.5">

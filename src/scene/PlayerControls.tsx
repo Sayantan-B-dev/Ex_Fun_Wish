@@ -35,7 +35,8 @@ const PLAYER_HEIGHT = 1.7;
 // Spawn in front of the sofa, not inside it, now that the sofa sits by the rug.
 const SPAWN_Z = 2.35;
 const SPRINT_MULTIPLIER = 1.7;
-const TOUCH_LOOK_SPEED = 0.0045;
+/** Radians per second at full right-stick deflection. */
+const LOOK_STICK_SPEED = 2.4;
 const PLAYER_RADIUS = 0.35;
 const X_LIMIT = ROOM_DIMENSIONS.width / 2 - PLAYER_RADIUS;
 const BACK_LIMIT = BACK_WALL_INNER_Z + PLAYER_RADIUS;
@@ -69,6 +70,9 @@ export type CameraLook = {
   pitch: number;
 };
 
+/** Module scratch for the right stick, so the render loop never owns state. */
+const lookEuler = new Euler(0, 0, 0, "YXZ");
+
 const MOVE_CODES = new Set([
   "KeyW",
   "KeyA",
@@ -101,6 +105,12 @@ type PlayerControlsProps = {
    * closing a note or the menu.
    */
   lockRequestRef: { current: ((force?: boolean) => void) | null };
+  /** The left joystick: x strafes right, z walks forward. */
+  moveInputRef: { current: { x: number; z: number } };
+  /** The right joystick: x turns right, z looks up. */
+  lookInputRef: { current: { x: number; z: number } };
+  /** Touch layout: prompts read "tap" and there is no pointer lock. */
+  coarsePointer: boolean;
 };
 
 function clamp(value: number, min: number, max: number) {
@@ -122,9 +132,14 @@ const PROMPT_FONT = '"Montenegrin Gothic One", serif';
  * label are drawn into one texture, which keeps the hairline border crisp at a
  * small size and the whole chip to a single mesh.
  */
-function SofaSitPrompt() {
+function SofaSitPrompt({
+  label,
+  onTap,
+}: {
+  label: string;
+  onTap: () => void;
+}) {
   const [texture, setTexture] = useState<CanvasTexture | null>(null);
-  const label = CONTENT.ui.prompts.sit;
 
   useLayoutEffect(() => {
     let cancelled = false;
@@ -199,7 +214,13 @@ function SofaSitPrompt() {
 
   return (
     <Billboard position={[SOFA.x, SOFA.height + 0.5, SOFA.z]}>
-      <mesh>
+      <mesh
+        onClick={(event) => {
+          event.stopPropagation();
+          if (event.delta > 8) return;
+          onTap();
+        }}
+      >
         <planeGeometry args={[SIT_PROMPT_WIDTH, SIT_PROMPT_HEIGHT]} />
         <meshBasicMaterial
           map={texture}
@@ -226,6 +247,9 @@ export function PlayerControls({
   onSitChange,
   cameraLookRef,
   lockRequestRef,
+  moveInputRef,
+  lookInputRef,
+  coarsePointer,
 }: PlayerControlsProps) {
   const gl = useThree((state) => state.gl);
   const cameraRef = useRef<ThreePerspectiveCamera>(null);
@@ -246,6 +270,9 @@ export function PlayerControls({
   const seatHit = useRef(new Vector3());
   const screenCenter = useRef(new Vector2(0, 0));
   const [seated, setSeated] = useState(false);
+  // The prompt sits on the canvas, so its click also reaches the window
+  // handler; this guard keeps that second pass from standing straight up.
+  const sitTapAt = useRef(0);
 
   const supportsPointerLock = useMemo(
     () =>
@@ -309,7 +336,18 @@ export function PlayerControls({
     seatedChangeRef.current?.(true);
   }, [cameraLookRef]);
 
-  const trySit = useCallback(() => {
+  const handleSitPromptTap = useCallback(() => {
+    const camera = cameraRef.current;
+    if (!camera || seatedRef.current) return;
+    if (Math.hypot(camera.position.x - SOFA.x, camera.position.z - SOFA.z) > SIT_RANGE) {
+      return;
+    }
+
+    sitTapAt.current = performance.now();
+    sitDown();
+  }, [sitDown]);
+
+  const trySit = useCallback((ndc: Vector2 = screenCenter.current) => {
     const camera = cameraRef.current;
     if (!camera || seatedRef.current) return false;
     // Only the open side of the sofa counts, so a click behind it stays a click.
@@ -318,7 +356,7 @@ export function PlayerControls({
       return false;
     }
 
-    seatRay.current.setFromCamera(screenCenter.current, camera);
+    seatRay.current.setFromCamera(ndc, camera);
     if (!seatRay.current.ray.intersectBox(SOFA_SEAT_BOX, seatHit.current)) {
       return false;
     }
@@ -473,58 +511,10 @@ export function PlayerControls({
   }, [standUp, tryEnter]);
 
   useEffect(() => {
-    const canvas = gl.domElement;
-    let dragPointer: number | null = null;
-    let lastX = 0;
-    let lastY = 0;
-
-    // Touch has no pointer lock: a drag nudges the view inside a small arc so
-    // the door and wall copy stay reachable.
-    const handleTouchDown = (event: PointerEvent) => {
-      if (pausedRef.current) return;
-      if (event.pointerType !== "touch" || document.pointerLockElement) return;
-      dragPointer = event.pointerId;
-      lastX = event.clientX;
-      lastY = event.clientY;
-    };
-
-    const handleTouchMove = (event: PointerEvent) => {
-      if (pausedRef.current) return;
-      if (dragPointer === null || event.pointerId !== dragPointer) return;
-
-      const camera = cameraRef.current;
-      if (!camera) return;
-
-      euler.setFromQuaternion(camera.quaternion, "YXZ");
-      euler.y = clamp(
-        euler.y - (event.clientX - lastX) * TOUCH_LOOK_SPEED * sensitivity,
-        -0.55,
-        0.55,
-      );
-      euler.x = clamp(
-        euler.x -
-          (event.clientY - lastY) * TOUCH_LOOK_SPEED * 0.8 * sensitivity,
-        -0.45,
-        0.35,
-      );
-      euler.z = 0;
-      camera.quaternion.setFromEuler(euler);
-
-      lastX = event.clientX;
-      lastY = event.clientY;
-    };
-
-    const handleTouchUp = (event: PointerEvent) => {
-      if (event.pointerId === dragPointer) dragPointer = null;
-    };
-
-    canvas.addEventListener("pointerdown", handleTouchDown);
-    window.addEventListener("pointermove", handleTouchMove);
-    window.addEventListener("pointerup", handleTouchUp);
-    window.addEventListener("pointercancel", handleTouchUp);
-
     const handleClick = (event: MouseEvent) => {
       if (pausedRef.current) return;
+      // The sit prompt already handled this tap on the canvas.
+      if (performance.now() - sitTapAt.current < 400) return;
 
       // While the pointer is locked, clicks land on the R3F event container,
       // which is an ancestor of the canvas; HUD clicks are on neither.
@@ -540,26 +530,52 @@ export function PlayerControls({
         return;
       }
 
+      // Touch: a tap on the sofa seats the visitor and a tap anywhere stands
+      // them back up. Both use the tapped point, not the crosshair.
+      if (!supportsPointerLock) {
+        if (seatedRef.current) {
+          standUp();
+          return;
+        }
+
+        const rect = gl.domElement.getBoundingClientRect();
+        const tap = new Vector2(
+          ((event.clientX - rect.left) / rect.width) * 2 - 1,
+          -((event.clientY - rect.top) / rect.height) * 2 + 1,
+        );
+        if (trySit(tap)) return;
+      }
+
       // First click on the room arms mouse look.
       requestLock();
     };
 
     window.addEventListener("click", handleClick);
-
-    return () => {
-      window.removeEventListener("click", handleClick);
-      canvas.removeEventListener("pointerdown", handleTouchDown);
-      window.removeEventListener("pointermove", handleTouchMove);
-      window.removeEventListener("pointerup", handleTouchUp);
-      window.removeEventListener("pointercancel", handleTouchUp);
-    };
-  }, [gl, euler, onEnter, sensitivity, requestLock, trySit]);
+    return () => window.removeEventListener("click", handleClick);
+  }, [gl, onEnter, requestLock, trySit, standUp, supportsPointerLock]);
 
   useFrame((_, delta) => {
     const camera = cameraRef.current;
     if (!camera) return;
 
-    // Seated: keep mouse look, but freeze walking, physics and the door cue.
+    const step = Math.min(delta, 0.05);
+    const look = lookInputRef.current;
+
+    // The right stick turns at a steady rate while held, so looking works the
+    // same whether the visitor is walking or sitting.
+    if (!pausedRef.current && (look.x || look.z)) {
+      lookEuler.setFromQuaternion(camera.quaternion, "YXZ");
+      lookEuler.y -= look.x * LOOK_STICK_SPEED * sensitivity * step;
+      lookEuler.x = clamp(
+        lookEuler.x + look.z * LOOK_STICK_SPEED * 0.7 * sensitivity * step,
+        -0.9,
+        0.9,
+      );
+      lookEuler.z = 0;
+      camera.quaternion.setFromEuler(lookEuler);
+    }
+
+    // Seated: keep look, but freeze walking, physics and the door cue.
     if (seatedRef.current) {
       euler.setFromQuaternion(camera.quaternion, "YXZ");
       cameraLookRef.current.yaw = euler.y;
@@ -575,17 +591,26 @@ export function PlayerControls({
       return;
     }
 
-    const step = Math.min(delta, 0.05);
     const keys = keysRef.current;
     const startX = camera.position.x;
     const startZ = camera.position.z;
 
-    const forwardInput =
+    // Keys and the touch stick add up but never exceed a full push.
+    const stick = moveInputRef.current;
+    const forwardInput = clamp(
       (keys.KeyW || keys.ArrowUp ? 1 : 0) -
-      (keys.KeyS || keys.ArrowDown ? 1 : 0);
-    const strafeInput =
+        (keys.KeyS || keys.ArrowDown ? 1 : 0) +
+        stick.z,
+      -1,
+      1,
+    );
+    const strafeInput = clamp(
       (keys.KeyD || keys.ArrowRight ? 1 : 0) -
-      (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+        (keys.KeyA || keys.ArrowLeft ? 1 : 0) +
+        stick.x,
+      -1,
+      1,
+    );
 
     euler.setFromQuaternion(camera.quaternion, "YXZ");
     cameraLookRef.current.yaw = euler.y;
@@ -700,7 +725,14 @@ export function PlayerControls({
 
       {/* The cue hangs in the room above the sofa, in every room, and turns
           with the camera so it reads from any side. */}
-      {seated ? null : <SofaSitPrompt />}
+      {seated ? null : (
+        <SofaSitPrompt
+          label={
+            coarsePointer ? CONTENT.ui.prompts.sitCoarse : CONTENT.ui.prompts.sit
+          }
+          onTap={handleSitPromptTap}
+        />
+      )}
 
       {supportsPointerLock ? (
         <PointerLockControls

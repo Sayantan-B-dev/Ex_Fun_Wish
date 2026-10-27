@@ -1,6 +1,8 @@
 export const PROFILE = {
   name: process.env.NEXT_PUBLIC_PROFILE_NAME,
   dateOfBirth: process.env.NEXT_PUBLIC_PROFILE_DOB,
+  aura:"Way Too High",
+  age:"662256843+ seconds"
 } as const;
 
 const ROOMS_COPY = {
@@ -32,9 +34,9 @@ const ROOMS_COPY = {
     notes: [
       {
         id: "greatness-note-1",
-        label: "For my homegirl",
+        label: "For my BossGirl",
         message:
-          "Thanks for the gossip! No fr, it's been exactly 2 months of nonstop yapping about absolutely nothing and everything. And the roasts! Oh boy! Yeah, I definitely earned those lol. Alright, let's meet in the next room, I guess.",
+          "Thanks for the s! No fr, it's been exactly 2 months of nonstop yapping about absolutely nothing and everything. And the roasts! Oh boy! Yeah, I definitely earned those lol. Alright, let's meet in the next room, I guess.",
       },
     ],
   },
@@ -150,6 +152,13 @@ const UI = {
     starting: "Starting the room",
     preparing: "Preparing",
   },
+  rotate: {
+    ariaLabel: "Rotate your device",
+    eyebrow: "Landscape only",
+    title: "Please rotate your phone",
+    body: "This room is built for landscape. Turn your device sideways, or open it on a bigger screen.",
+    reloading: "The room reloads automatically once you rotate.",
+  },
   pause: {
     ariaLabel: "Paused",
     eyebrow: "Paused",
@@ -168,6 +177,7 @@ const UI = {
     dragAvatar: "Drag to turn the model",
     lookSensitivity: "Look sensitivity",
     wasdSpeed: "WASD speed",
+    walkSpeedCoarse: "Walk speed",
     fieldOfView: "Field of view",
     quality: "Quality",
     qualityLevels: {
@@ -186,7 +196,6 @@ const UI = {
       jump: "jump",
       lookKeys: "Mouse",
       look: "look around",
-      lookCoarse: "drag instead",
       lookFine: "click the room to grab it",
       enterKeys: "E",
       enter: "enter the door",
@@ -200,13 +209,25 @@ const UI = {
     tapOutside: "Tap outside this panel to resume",
     clickOutside: "Click outside to resume",
     closeWithEsc: "to close",
+    close: "Close menu",
+    touchControls: {
+      move: "Left stick — walk",
+      look: "Right stick — look around and aim",
+      enter: "Tap the door to continue",
+      interact: "Tap cats, balloons and the cake",
+      note: "Tap a note to read it",
+      menu: "Tap your avatar for this menu",
+    },
+  },
+  touch: {
+    move: "Move",
+    look: "Look around",
   },
   hud: {
-    greeting: "For my homegirl",
+    greeting: "For my BossGirl",
     roomProgressAria: "Room progress",
     roomOf: (index: number, total: number) => `Room ${index} of ${total}`,
     balloonsPopped: "Balloons popped",
-    movementCoarse: "Drag to look around · Tap the door to continue",
     movementFine: "WASD walk · Space jumps · E enters · Esc menu",
     doorPress: "Press",
     doorToEnter: "to enter",
@@ -221,7 +242,9 @@ const UI = {
     cakeEating: "Picking it up...",
     cakeEmpty: "Click to summon a new cake",
     sit: "Click here to sit",
+    sitCoarse: "Tap here to sit",
     stand: "Shift to stand",
+    standCoarse: "Tap the room to stand",
   },
   music: {
     title: "Root music",
@@ -260,6 +283,7 @@ const UI = {
     cakesEaten: "Cakes eaten",
     menuMobile: "Menu",
     menuDesktop: "for menu",
+    openMenu: "Open the menu",
   },
   noteCard: {
     close: "Close note",

@@ -44,6 +44,8 @@ const INTERACT_RANGE = 3.2;
 const INTERACT_AIM_THRESHOLD = 0.82;
 const EAT_SECONDS = 1.68;
 const EAT_MS = EAT_SECONDS * 1000;
+// A drag across the room should not eat the cake by accident.
+const TAP_TOLERANCE = 6;
 
 function smoothstep(start: number, end: number, value: number) {
   const t = Math.min(1, Math.max(0, (value - start) / (end - start)));
@@ -275,11 +277,6 @@ export function Cake({ cake }: CakeProps) {
   }, [beginEat, gl, stage, onSummon]);
 
   const empty = stage === "empty";
-  const prompt = eating
-    ? "Picking it up..."
-    : stage === "ready"
-      ? "Click to eat the cake"
-      : "Click to summon a new cake";
 
   return (
     <group
@@ -292,6 +289,7 @@ export function Cake({ cake }: CakeProps) {
       onPointerMove={checkDistance}
       onPointerOut={() => setHovered(false)}
       onClick={(event) => {
+        if (event.delta > TAP_TOLERANCE) return;
         if (document.pointerLockElement) return;
         if (!nearRef.current) return;
 
@@ -338,7 +336,27 @@ export function Cake({ cake }: CakeProps) {
           style={{ pointerEvents: "none" }}
         >
           <div className="whitespace-nowrap rounded-md border border-[#ffc7d4]/60 bg-[#c23b5c]/90 px-3 py-1.5 text-xs font-medium tracking-wide text-[#fff2f5] shadow-lg backdrop-blur-sm">
-            {prompt}
+            {eating ? (
+              "Picking it up..."
+            ) : stage === "ready" ? (
+              <>
+                <span className="pointer-coarse:hidden">
+                  Click to eat the cake
+                </span>
+                <span className="hidden pointer-coarse:inline">
+                  Tap to eat the cake
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="pointer-coarse:hidden">
+                  Click to summon a new cake
+                </span>
+                <span className="hidden pointer-coarse:inline">
+                  Tap to summon a new cake
+                </span>
+              </>
+            )}
           </div>
         </Html>
       ) : null}

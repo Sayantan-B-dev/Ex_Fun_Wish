@@ -135,7 +135,7 @@ export function OptionsDialog({
 
   return (
     <div
-      className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-[#0b0b12]/40 p-4 backdrop-blur-md"
+      className="absolute inset-0 z-30 flex items-start justify-center overflow-y-auto bg-[#0b0b12]/40 p-4 backdrop-blur-md"
       onClick={onClose}
     >
       <div
@@ -145,13 +145,25 @@ export function OptionsDialog({
         aria-modal="true"
         aria-labelledby="options-title"
         onClick={(event) => event.stopPropagation()}
-        className="glass my-auto w-full max-w-5xl rounded-lg p-5 text-[#f6ebdd] outline-none sm:p-6"
+        className="glass relative my-auto w-full max-w-5xl rounded-lg p-4 text-[#f6ebdd] outline-none sm:p-6"
       >
-        <header>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={CONTENT.ui.menu.close}
+          className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-md border border-[#f6ebdd]/20 text-xl leading-none text-[#f6ebdd]/80 transition hover:border-[#c99b52] hover:text-[#f6ebdd] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f6ebdd]"
+        >
+          ×
+        </button>
+
+        <header className="pr-12">
           <p className="text-[0.75rem] font-semibold uppercase tracking-[0.4em] text-[#c99b52]">
             {room.eyebrow}
           </p>
-          <h2 id="options-title" className="mt-2 font-display text-3xl">
+          <h2
+            id="options-title"
+            className={`mt-2 font-display ${coarsePointer ? "text-2xl" : "text-3xl"}`}
+          >
             {room.title}
           </h2>
           <p className="mt-2 max-w-xl text-sm leading-6 text-[#f6ebdd]/70">
@@ -169,7 +181,11 @@ export function OptionsDialog({
             </h3>
 
             <div className="mt-3 flex flex-col items-center gap-3">
-              <div className="h-48 w-48 shrink-0 overflow-hidden rounded-md bg-[#0b0b12]/80 sm:h-56 sm:w-56">
+              <div
+                className={`shrink-0 overflow-hidden rounded-md bg-[#0b0b12]/80 ${
+                  coarsePointer ? "h-36 w-36" : "h-48 w-48 sm:h-56 sm:w-56"
+                }`}
+              >
                 <ProfileAvatar lookRef={cameraLookRef} interactive />
               </div>
               <p className="text-[0.75rem] uppercase tracking-[0.16em] text-[#f6ebdd]/35">
@@ -201,7 +217,11 @@ export function OptionsDialog({
                 onChange={onSensitivityChange}
               />
               <SliderRow
-                label={CONTENT.ui.menu.wasdSpeed}
+                label={
+                  coarsePointer
+                    ? CONTENT.ui.menu.walkSpeedCoarse
+                    : CONTENT.ui.menu.wasdSpeed
+                }
                 value={moveSpeed}
                 display={`${moveSpeed.toFixed(1)} m/s`}
                 min={1.2}
@@ -269,31 +289,39 @@ export function OptionsDialog({
               {CONTENT.ui.menu.controls}
             </h3>
 
-            <ul className="mt-3 space-y-2 text-xs leading-5 text-[#f6ebdd]/70">
-              <li>
-                <Kbd>{controls.walkKeys}</Kbd> {controls.walk} ·{" "}
-                <Kbd>{controls.runKeys}</Kbd> {controls.run}
-              </li>
-              <li>
-                <Kbd>{controls.jumpKeys}</Kbd> {controls.jump}
-              </li>
-              <li>
-                <Kbd>{controls.lookKeys}</Kbd> {controls.look} ·{" "}
-                {coarsePointer ? controls.lookCoarse : controls.lookFine}
-              </li>
-              <li>
-                <Kbd>{controls.enterKeys}</Kbd> {controls.enter}
-              </li>
-              <li>
-                <Kbd>{controls.interactKeys}</Kbd> {controls.interact}
-              </li>
-              <li>
-                <Kbd>{controls.noteKeys}</Kbd> {controls.note}
-              </li>
-              <li>
-                <Kbd>{controls.menuKeys}</Kbd> {controls.menu}
-              </li>
-            </ul>
+            {coarsePointer ? (
+              <ul className="mt-3 space-y-2 text-xs leading-5 text-[#f6ebdd]/70">
+                {Object.values(CONTENT.ui.menu.touchControls).map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            ) : (
+              <ul className="mt-3 space-y-2 text-xs leading-5 text-[#f6ebdd]/70">
+                <li>
+                  <Kbd>{controls.walkKeys}</Kbd> {controls.walk} ·{" "}
+                  <Kbd>{controls.runKeys}</Kbd> {controls.run}
+                </li>
+                <li>
+                  <Kbd>{controls.jumpKeys}</Kbd> {controls.jump}
+                </li>
+                <li>
+                  <Kbd>{controls.lookKeys}</Kbd> {controls.look} ·{" "}
+                  {controls.lookFine}
+                </li>
+                <li>
+                  <Kbd>{controls.enterKeys}</Kbd> {controls.enter}
+                </li>
+                <li>
+                  <Kbd>{controls.interactKeys}</Kbd> {controls.interact}
+                </li>
+                <li>
+                  <Kbd>{controls.noteKeys}</Kbd> {controls.note}
+                </li>
+                <li>
+                  <Kbd>{controls.menuKeys}</Kbd> {controls.menu}
+                </li>
+              </ul>
+            )}
 
             <p className="mt-4 flex flex-wrap items-center justify-center gap-2 rounded-md border border-[#c99b52]/30 bg-[#c99b52]/10 px-3 py-2 text-center text-xs font-medium tracking-wide text-[#f6ebdd]">
               {coarsePointer ? (

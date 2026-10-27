@@ -34,6 +34,8 @@ const STRING_SEGMENTS = 8;
 const STRING_START_Y = -0.5;
 const STRING_LENGTH = 1.05;
 const POP_RANGE = 4.2;
+// A drag across the look pad should not pop a balloon.
+const TAP_TOLERANCE = 6;
 /** The aim point is the balloon body, not a wide cone around it. */
 const POP_HIT_RADIUS = BALLOON_RADIUS * 1.04;
 
@@ -615,6 +617,7 @@ export function Balloons({ paused = false, onPop }: BalloonsProps) {
           position={[balloon.position.x, balloon.height, balloon.position.z]}
           onClick={(event) => {
             event.stopPropagation();
+            if (event.delta > TAP_TOLERANCE) return;
             if (!coarsePointer || paused) return;
             if (nearestRef.current !== index) return;
             popBalloon(index);

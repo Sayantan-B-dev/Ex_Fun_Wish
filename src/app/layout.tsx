@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { CONTENT } from "@/content/config";
 import "./globals.css";
 
@@ -6,6 +6,16 @@ export const metadata: Metadata = {
   title: CONTENT.site.title,
   description: CONTENT.site.description,
   icons: CONTENT.site.icons,
+};
+
+// The room is one full-screen canvas; zooming the page would move its edges
+// out from under the touch controls.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+  themeColor: CONTENT.site.themeColor,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

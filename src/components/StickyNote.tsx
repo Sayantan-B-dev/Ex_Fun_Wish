@@ -176,7 +176,12 @@ export function StickyNote({
           style={{ pointerEvents: "none" }}
         >
           <div className="glass-chip whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium tracking-wide text-[#f6ebdd]">
-            Click to read the note
+            <span className="pointer-coarse:hidden">
+              Click to read the note
+            </span>
+            <span className="hidden pointer-coarse:inline">
+              Tap to read the note
+            </span>
           </div>
         </Html>
       ) : null}

@@ -34,12 +34,12 @@ export function NoteCard({ note, onClose }: NoteCardProps) {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="glass relative w-full max-w-md rounded-lg p-6 pr-14 text-[#f6ebdd]">
+      <div className="glass relative flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col rounded-lg p-5 pr-14 text-[#f6ebdd] sm:p-6 sm:pr-14">
         <button
           type="button"
           aria-label="Close note"
           onClick={onClose}
-          className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-md border border-[#f6ebdd]/20 text-lg leading-none text-[#f6ebdd]/80 transition hover:border-[#c99b52] hover:text-[#f6ebdd] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f6ebdd]"
+          className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-md border border-[#f6ebdd]/20 text-lg leading-none text-[#f6ebdd]/80 transition hover:border-[#c99b52] hover:text-[#f6ebdd] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f6ebdd]"
         >
           ×
         </button>
@@ -50,7 +50,7 @@ export function NoteCard({ note, onClose }: NoteCardProps) {
         >
           {note.label}
         </p>
-        <p className="mt-3 font-display text-base leading-7 text-[#f6ebdd]/90">
+        <p className="mt-3 min-h-0 overflow-y-auto overscroll-contain font-display text-base leading-7 text-[#f6ebdd]/90">
           {note.message}
         </p>
       </div>

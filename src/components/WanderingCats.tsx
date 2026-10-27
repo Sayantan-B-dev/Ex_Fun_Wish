@@ -22,6 +22,8 @@ const PLAYER_RADIUS = 0.36;
 const PET_RANGE = 1.9;
 const PET_SECONDS = 2.16;
 const MAX_SPEED = 0.62;
+// Looking around is a drag; only a still tap pets the cat.
+const TAP_TOLERANCE = 6;
 const STEER = 1.45;
 const DRAG = 1.6;
 const X_LIMIT = ROOM_DIMENSIONS.width / 2 - CAT_RADIUS - 0.38;
@@ -392,6 +394,7 @@ export function WanderingCats({ onPet }: WanderingCatsProps) {
           }}
           onClick={(event) => {
             event.stopPropagation();
+            if (event.delta > TAP_TOLERANCE) return;
             if (!coarsePointer) return;
             if (nearestRef.current !== index) return;
             startPet(index);

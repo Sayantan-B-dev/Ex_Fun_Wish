@@ -21,9 +21,11 @@ import {
 import { IntroOverlay } from "@/components/IntroOverlay";
 import { NoteCard } from "@/components/NoteCard";
 import { OptionsDialog } from "@/components/OptionsDialog";
+import { OrientationGate, useTouchPortrait } from "@/components/OrientationGate";
 import { PauseOverlay } from "@/components/PauseOverlay";
 import { ProfileCard } from "@/components/ProfileCard";
 import { RenderMetricsBridge, StatsMonitor } from "@/components/StatsMonitor";
+import { TouchJoystick } from "@/components/TouchJoystick";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import type { CakeStage } from "@/components/Cake";
 import { BirthdayRoom } from "@/rooms/BirthdayRoom";
@@ -194,6 +196,9 @@ export default function SceneRoot({ musicTracks }: SceneRootProps) {
   const [openNote, setOpenNote] = useState<NoteContent | null>(null);
   const openNoteRef = useRef<NoteContent | null>(null);
   const cameraLookRef = useRef<CameraLook>({ yaw: 0, pitch: 0 });
+  const moveInputRef = useRef({ x: 0, z: 0 });
+  const lookInputRef = useRef({ x: 0, z: 0 });
+  const portraitSeen = useRef(false);
   const lockRequestRef = useRef<((force?: boolean) => void) | null>(null);
   const transitionRef = useRef(false);
   const lastUnlockAt = useRef(0);
@@ -204,13 +209,16 @@ export default function SceneRoot({ musicTracks }: SceneRootProps) {
     getWebGLStatus,
     getServerWebGLStatus,
   );
+  const portrait = useTouchPortrait();
   // Only the opening track blocks the intro; later tracks are warmed while
   // the current song plays, two at a time.
   const initialMusicUrls = useMemo(() => {
     const first = musicTracks[0]?.url;
     return first ? [first] : [];
   }, [musicTracks]);
-  const assets = useAssets(webglStatus === "ready", initialMusicUrls);
+  // While the rotate gate is up the room preload stays off: the page is about
+  // to reload into landscape, so that work would be thrown away.
+  const assets = useAssets(webglStatus === "ready" && !portrait, initialMusicUrls);
   const assetsReady = assets.ready;
   const music = useMusic(musicTracks, assetsReady);
   const {
@@ -227,6 +235,19 @@ export default function SceneRoot({ musicTracks }: SceneRootProps) {
   useEffect(() => {
     setQuality(detectQuality());
   }, []);
+
+  // Rotating a phone from portrait back to landscape restarts the page, so the
+  // canvas and every size-dependent layout are measured in the new viewport.
+  useEffect(() => {
+    if (portrait) {
+      portraitSeen.current = true;
+      return;
+    }
+    if (!portraitSeen.current) return;
+
+    portraitSeen.current = false;
+    window.location.reload();
+  }, [portrait]);
 
   // Walking, the cake and the door wait whenever the menu or a note is open,
   // or the pointer is free, so the pause prompt owns the click that resumes.
@@ -424,9 +445,22 @@ export default function SceneRoot({ musicTracks }: SceneRootProps) {
   const coarsePointer =
     typeof window !== "undefined" &&
     window.matchMedia("(pointer: coarse)").matches;
-  const movementHint = coarsePointer
-    ? "Drag to look around · Tap the door to continue"
-    : "WASD walk · Space jumps · E enters · Esc menu";
+  // The touch HUD has no room for a hint; its controls are on screen and
+  // listed in the menu.
+  const movementHint = "WASD walk · Space jumps · E enters · Esc menu";
+
+  // Upright phones never mount the room; rotating reloads into landscape.
+  if (portrait) {
+    return (
+      <div
+        className="relative h-full w-full"
+        data-quality={quality}
+        onContextMenu={(event) => event.preventDefault()}
+      >
+        <OrientationGate />
+      </div>
+    );
+  }
 
   return (
     <div
@@ -466,6 +500,9 @@ export default function SceneRoot({ musicTracks }: SceneRootProps) {
                   onSitChange={setSeated}
                   cameraLookRef={cameraLookRef}
                   lockRequestRef={lockRequestRef}
+                  moveInputRef={moveInputRef}
+                  lookInputRef={lookInputRef}
+                  coarsePointer={coarsePointer}
                 />
                 <RenderMetricsBridge />
                 <ActiveRoom
@@ -487,16 +524,30 @@ export default function SceneRoot({ musicTracks }: SceneRootProps) {
           )}
 
           {sceneReady ? (
-            <div className="pointer-events-none absolute inset-0 z-20 p-4 sm:p-8">
-              <header className="flex items-start justify-between gap-3">
-                <div className="glass-chip rounded-lg px-4 py-3">
-                  <RoomHeader room={room} />
+            <div
+              className={`pointer-events-none absolute inset-0 z-20 ${
+                coarsePointer ? "p-2.5" : "p-4 sm:p-8"
+              }`}
+            >
+              <header className="flex items-start justify-between gap-2">
+                <div
+                  className={`glass-chip rounded-lg ${
+                    coarsePointer ? "px-2.5 py-1.5" : "px-4 py-3"
+                  }`}
+                >
+                  <RoomHeader room={room} compact={coarsePointer} />
                 </div>
 
-                <div className="flex flex-col items-end gap-2">
-                  <div className="glass-chip flex flex-col items-end gap-1.5 rounded-lg px-3 py-2">
+                <div className="flex flex-col items-end gap-1.5">
+                  <div
+                    className={`glass-chip flex flex-col items-end rounded-lg ${
+                      coarsePointer ? "gap-1 px-2 py-1.5" : "gap-1.5 px-3 py-2"
+                    }`}
+                  >
                     <ol
-                      className="flex items-center gap-2"
+                      className={`flex items-center ${
+                        coarsePointer ? "gap-1.5" : "gap-2"
+                      }`}
                       aria-label="Room progress"
                     >
                       {ROOM_ORDER.map((id) => (
@@ -507,24 +558,42 @@ export default function SceneRoot({ musicTracks }: SceneRootProps) {
                           <span className="sr-only">{ROOMS[id].title}</span>
                           <span
                             aria-hidden
-                            className={`block h-1.5 w-6 rounded-sm transition-colors ${id === activeRoom ? "bg-[#c99b52]" : "bg-[#f6ebdd]/25"}`}
+                            className={`block rounded-sm transition-colors ${
+                              coarsePointer ? "h-1 w-4" : "h-1.5 w-6"
+                            } ${id === activeRoom ? "bg-[#c99b52]" : "bg-[#f6ebdd]/25"}`}
                           />
                         </li>
                       ))}
                     </ol>
-                    <p className="text-[0.75rem] font-medium uppercase tracking-[0.24em] text-[#f6ebdd]/55">
+                    <p
+                      className={`font-medium uppercase tracking-[0.24em] text-[#f6ebdd]/55 ${
+                        coarsePointer ? "text-[0.65rem]" : "text-[0.75rem]"
+                      }`}
+                    >
                       Room {roomIndex + 1} of {ROOM_ORDER.length}
                     </p>
                   </div>
 
                   {activeRoom === "birthday" ? (
-                    <div className="glass-chip min-w-36 rounded-lg px-3 py-2 text-right">
-                      <p className="text-[0.65rem] font-medium uppercase tracking-[0.2em] text-[#f6ebdd]/55">
+                    <div
+                      className={`glass-chip rounded-lg text-right ${
+                        coarsePointer
+                          ? "min-w-24 px-2 py-1"
+                          : "min-w-36 px-3 py-2"
+                      }`}
+                    >
+                      <p
+                        className={`font-medium uppercase tracking-[0.2em] text-[#f6ebdd]/55 ${
+                          coarsePointer ? "text-[0.6rem]" : "text-[0.65rem]"
+                        }`}
+                      >
                         Balloons popped
                       </p>
                       <p
                         aria-live="polite"
-                        className="mt-0.5 font-display text-xl leading-none text-[#c99b52]"
+                        className={`mt-0.5 font-display leading-none text-[#c99b52] ${
+                          coarsePointer ? "text-base" : "text-xl"
+                        }`}
                       >
                         {balloonsPopped}
                       </p>
@@ -533,14 +602,14 @@ export default function SceneRoot({ musicTracks }: SceneRootProps) {
                 </div>
               </header>
 
-              {isLocked ? (
+              {isLocked || (coarsePointer && !paused) ? (
                 <div
                   aria-hidden
                   className="absolute left-1/2 top-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#f6ebdd] ring-4 ring-[#10101a]/40"
                 />
               ) : null}
 
-              {doorFocused && !(typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches) ? (
+              {doorFocused && !coarsePointer ? (
                 <div className="glass-chip absolute left-1/2 top-[56%] w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-md px-4 py-2 text-center text-sm font-medium text-[#f6ebdd] shadow-lg">
                   Press{" "}
                   <kbd className="rounded border border-[#f6ebdd]/25 bg-[#f6ebdd]/10 px-1.5 py-0.5 font-sans text-xs">
@@ -550,31 +619,69 @@ export default function SceneRoot({ musicTracks }: SceneRootProps) {
                 </div>
               ) : null}
 
-              <div className="absolute inset-x-0 bottom-0 flex items-end gap-3 px-4 pb-4 sm:px-8 sm:pb-8">
-                <div className="hidden shrink-0 lg:block lg:w-80">
-                  <StatsMonitor />
-                </div>
-
-                <div className="flex flex-1 flex-col items-center gap-3">
+              {coarsePointer ? (
+                <>
                   {seated ? (
-                    <p className="pointer-events-none rounded-md border border-[#ffe1a8]/70 bg-[#c99b52]/90 px-3 py-1 text-center text-xs font-semibold tracking-wide text-white shadow-lg">
-                      {CONTENT.ui.prompts.stand}
+                    <p className="pointer-events-none absolute inset-x-0 top-24 flex justify-center px-4">
+                      <span className="rounded-md border border-[#ffe1a8]/70 bg-[#c99b52]/90 px-3 py-1 text-center text-[0.7rem] font-semibold tracking-wide text-white shadow-lg">
+                        {CONTENT.ui.prompts.standCoarse}
+                      </span>
                     </p>
-                  ) : (
-                    <p className="glass-chip hidden rounded-md px-3 py-1 text-center text-xs tracking-wide text-[#f6ebdd]/70 sm:block">
-                      {movementHint}
-                    </p>
-                  )}
-                </div>
+                  ) : null}
 
-                <div className="w-56 shrink-0 sm:w-64 lg:w-80">
-                  <ProfileCard
-                    cameraLookRef={cameraLookRef}
-                    cakesEaten={cake.cakesEaten}
-                    onOpenOptions={() => setOptionsOpen(true)}
-                  />
+                  <div className="pointer-events-auto absolute bottom-8 left-8">
+                    <TouchJoystick
+                      inputRef={moveInputRef}
+                      label={CONTENT.ui.touch.move}
+                      disabled={paused || seated}
+                    />
+                  </div>
+
+                  <div className="absolute bottom-8 right-8 flex items-end gap-3">
+                    <div className="pointer-events-auto">
+                      <ProfileCard
+                        cameraLookRef={cameraLookRef}
+                        cakesEaten={cake.cakesEaten}
+                        onOpenOptions={() => setOptionsOpen(true)}
+                        compact
+                      />
+                    </div>
+                    <div className="pointer-events-auto">
+                      <TouchJoystick
+                        inputRef={lookInputRef}
+                        label={CONTENT.ui.touch.look}
+                        disabled={paused}
+                      />
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div className="absolute inset-x-0 bottom-0 flex items-end gap-3 px-4 pb-4 sm:px-8 sm:pb-8">
+                  <div className="hidden shrink-0 lg:block lg:w-80">
+                    <StatsMonitor />
+                  </div>
+
+                  <div className="flex flex-1 flex-col items-center gap-3">
+                    {seated ? (
+                      <p className="pointer-events-none rounded-md border border-[#ffe1a8]/70 bg-[#c99b52]/90 px-3 py-1 text-center text-xs font-semibold tracking-wide text-white shadow-lg">
+                        {CONTENT.ui.prompts.stand}
+                      </p>
+                    ) : (
+                      <p className="glass-chip hidden rounded-md px-3 py-1 text-center text-xs tracking-wide text-[#f6ebdd]/70 sm:block">
+                        {movementHint}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="w-56 shrink-0 sm:w-64 lg:w-80">
+                    <ProfileCard
+                      cameraLookRef={cameraLookRef}
+                      cakesEaten={cake.cakesEaten}
+                      onOpenOptions={() => setOptionsOpen(true)}
+                    />
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           ) : null}
 
@@ -602,7 +709,7 @@ export default function SceneRoot({ musicTracks }: SceneRootProps) {
             className="pointer-events-none absolute inset-0 z-50 bg-black"
           />
 
-          {sceneReady && introFaded && !optionsOpen && !isLocked && !openNote && !(typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches) ? (
+          {sceneReady && introFaded && !optionsOpen && !isLocked && !openNote && !coarsePointer ? (
             <PauseOverlay
               onResume={() => lockRequestRef.current?.()}
               onOpenMenu={() => setOptionsOpen(true)}
@@ -686,14 +793,36 @@ function Warmup({ onWarm }: { onWarm: () => void }) {
   return null;
 }
 
-function RoomHeader({ room }: { room: RoomContent }) {
+function RoomHeader({
+  room,
+  compact = false,
+}: {
+  room: RoomContent;
+  compact?: boolean;
+}) {
   return (
     <>
-      <p className="text-[0.75rem] font-semibold uppercase tracking-[0.32em] text-[#c99b52]">
-        For my homegirl
+      <p
+        className={`font-semibold uppercase text-[#c99b52] ${
+          compact
+            ? "text-[0.65rem] tracking-[0.2em]"
+            : "text-[0.75rem] tracking-[0.32em]"
+        }`}
+      >
+        For my BossGirl
       </p>
-      <p className="mt-1 text-sm text-[#f6ebdd]/70">{room.eyebrow}</p>
-      <p className="mt-0.5 font-display text-lg leading-tight text-[#f6ebdd]">
+      <p
+        className={`text-[#f6ebdd]/70 ${
+          compact ? "mt-0.5 text-[0.7rem]" : "mt-1 text-sm"
+        }`}
+      >
+        {room.eyebrow}
+      </p>
+      <p
+        className={`mt-0.5 font-display leading-tight text-[#f6ebdd] ${
+          compact ? "text-sm" : "text-lg"
+        }`}
+      >
         {room.title}
       </p>
     </>
