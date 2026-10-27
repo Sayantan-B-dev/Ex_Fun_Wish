@@ -1,8 +1,6 @@
 "use client";
 
-import { Canvas, useThree } from "@react-three/fiber";
-import {
-  useCallback,
+import { Canvas, useThree } from "@react-three/fiber";import { useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -11,6 +9,7 @@ import {
 } from "react";
 import { setConsoleFunction } from "three";
 import type { MusicTrack } from "@/content/music";
+import { CONTENT } from "@/content/config";
 import {
   ROOMS,
   ROOM_ORDER,
@@ -25,6 +24,7 @@ import { OptionsDialog } from "@/components/OptionsDialog";
 import { PauseOverlay } from "@/components/PauseOverlay";
 import { ProfileCard } from "@/components/ProfileCard";
 import { RenderMetricsBridge, StatsMonitor } from "@/components/StatsMonitor";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import type { CakeStage } from "@/components/Cake";
 import { BirthdayRoom } from "@/rooms/BirthdayRoom";
 import { GreatnessRoom } from "@/rooms/GreatnessRoom";
@@ -56,9 +56,9 @@ const ROOM_COMPONENTS = {
   wishes: WishesRoom,
 } as const;
 
-const DOOR_OPEN_MS = 420;
-/** Each half of the room change is a slow crossfade; the swap hides inside it. */
-const FADE_MS = 2000;
+const DOOR_OPEN_MS = 360;
+/** Each half of the room change is a crossfade; the swap hides inside it. */
+const FADE_MS = 1100;
 
 const DEFAULT_SENSITIVITY = 0.7;
 const DEFAULT_MOVE_SPEED = 3.2;
@@ -188,6 +188,7 @@ export default function SceneRoot({ musicTracks }: SceneRootProps) {
   const [fov, setFov] = useState(DEFAULT_FOV);
   const [quality, setQuality] = useState<QualityLevel>("low");
   const [recentreKey, setRecentreKey] = useState(0);
+  const [seated, setSeated] = useState(false);
   const [cake, setCake] = useState<CakeState>(INITIAL_CAKE);
   const [balloonsPopped, setBalloonsPopped] = useState(0);
   const [openNote, setOpenNote] = useState<NoteContent | null>(null);
@@ -438,46 +439,49 @@ export default function SceneRoot({ musicTracks }: SceneRootProps) {
       ) : (
         <>
           {webglStatus === "ready" && assetsReady ? (
-            <Canvas
-              id="room-canvas"
-              shadows={false}
-              dpr={QUALITY_PROFILES[quality].dpr}
-              gl={{
-                antialias: QUALITY_PROFILES[quality].antialias,
-                precision: QUALITY_PROFILES[quality].precision,
-                powerPreference: "high-performance",
-              }}
-              fallback={<WebGLFallback />}
-            >
-              <Warmup onWarm={handleSceneWarm} />
-              <PlayerControls
-                roomId={activeRoom}
-                onEnter={goToNextRoom}
-                onFocusChange={setDoorFocused}
-                onLockChange={handleLockChange}
-                sensitivity={sensitivity}
-                moveSpeed={moveSpeed}
-                recentreKey={recentreKey}
-                paused={paused}
-                fov={fov}
-                onWalkChange={setWalkingActive}
-                cameraLookRef={cameraLookRef}
-                lockRequestRef={lockRequestRef}
-              />
-              <RenderMetricsBridge />
-              <ActiveRoom
-                room={room}
-                onEnter={goToNextRoom}
-                onReadNote={handleReadNote}
-                focused={doorFocused}
-                opening={doorOpening}
-                cake={cakeControl}
-                paused={paused}
-                onPetCat={playPet}
-                onCatLookChange={handleCatLookChange}
-                onBalloonPop={handleBalloonPop}
-              />
-            </Canvas>
+            <ErrorBoundary fallback={<WebGLFallback />}>
+              <Canvas
+                id="room-canvas"
+                shadows={false}
+                dpr={QUALITY_PROFILES[quality].dpr}
+                gl={{
+                  antialias: QUALITY_PROFILES[quality].antialias,
+                  precision: QUALITY_PROFILES[quality].precision,
+                  powerPreference: "high-performance",
+                }}
+                fallback={<WebGLFallback />}
+              >
+                <Warmup onWarm={handleSceneWarm} />
+                <PlayerControls
+                  roomId={activeRoom}
+                  onEnter={goToNextRoom}
+                  onFocusChange={setDoorFocused}
+                  onLockChange={handleLockChange}
+                  sensitivity={sensitivity}
+                  moveSpeed={moveSpeed}
+                  recentreKey={recentreKey}
+                  paused={paused}
+                  fov={fov}
+                  onWalkChange={setWalkingActive}
+                  onSitChange={setSeated}
+                  cameraLookRef={cameraLookRef}
+                  lockRequestRef={lockRequestRef}
+                />
+                <RenderMetricsBridge />
+                <ActiveRoom
+                  room={room}
+                  onEnter={goToNextRoom}
+                  onReadNote={handleReadNote}
+                  focused={doorFocused}
+                  opening={doorOpening}
+                  cake={cakeControl}
+                  paused={paused}
+                  onPetCat={playPet}
+                  onCatLookChange={handleCatLookChange}
+                  onBalloonPop={handleBalloonPop}
+                />
+              </Canvas>
+            </ErrorBoundary>
           ) : (
             <LoadingRoom room={room} />
           )}
@@ -552,9 +556,15 @@ export default function SceneRoot({ musicTracks }: SceneRootProps) {
                 </div>
 
                 <div className="flex flex-1 flex-col items-center gap-3">
-                  <p className="glass-chip hidden rounded-md px-3 py-1 text-center text-xs tracking-wide text-[#f6ebdd]/70 sm:block">
-                    {movementHint}
-                  </p>
+                  {seated ? (
+                    <p className="pointer-events-none rounded-md border border-[#ffe1a8]/70 bg-[#c99b52]/90 px-3 py-1 text-center text-xs font-semibold tracking-wide text-white shadow-lg">
+                      {CONTENT.ui.prompts.stand}
+                    </p>
+                  ) : (
+                    <p className="glass-chip hidden rounded-md px-3 py-1 text-center text-xs tracking-wide text-[#f6ebdd]/70 sm:block">
+                      {movementHint}
+                    </p>
+                  )}
                 </div>
 
                 <div className="w-56 shrink-0 sm:w-64 lg:w-80">

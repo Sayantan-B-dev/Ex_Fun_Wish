@@ -1,6 +1,6 @@
 "use client";
 
-import { PerspectiveCamera, PointerLockControls } from "@react-three/drei";
+import { Billboard, PerspectiveCamera, PointerLockControls } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import {
   useCallback,
@@ -8,9 +8,16 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
 } from "react";
 import {
+  Box3,
+  CanvasTexture,
   Euler,
+  Quaternion,
+  Raycaster,
+  SRGBColorSpace,
+  Vector2,
   Vector3,
   type PerspectiveCamera as ThreePerspectiveCamera,
 } from "three";
@@ -21,10 +28,12 @@ import {
   ROOM_DIMENSIONS,
 } from "@/components/RoomShell";
 import type { RoomId } from "@/content/rooms";
-import { FURNITURE } from "@/content/layout";
+import { FURNITURE, SOFA } from "@/content/layout";
+import { CONTENT } from "@/content/config";
 
 const PLAYER_HEIGHT = 1.7;
-const SPAWN_Z = 3.6;
+// Spawn in front of the sofa, not inside it, now that the sofa sits by the rug.
+const SPAWN_Z = 2.35;
 const SPRINT_MULTIPLIER = 1.7;
 const TOUCH_LOOK_SPEED = 0.0045;
 const PLAYER_RADIUS = 0.35;
@@ -39,6 +48,20 @@ const JUMP_VELOCITY = 6.2;
 const GRAVITY = 20;
 /** Chrome silently ignores lock requests for ~1s after Esc released the pointer. */
 const LOCK_COOLDOWN_MS = 1300;
+const SIT_EYE_HEIGHT = 1.15;
+const SIT_RANGE = 3.2;
+const SOFA_SEAT_BOX = new Box3(
+  new Vector3(
+    SOFA.x - SOFA.width / 2,
+    0.1,
+    SOFA.z - SOFA.depth / 2,
+  ),
+  new Vector3(
+    SOFA.x + SOFA.width / 2,
+    SOFA.height + 0.1,
+    SOFA.z + SOFA.depth / 2,
+  ),
+);
 
 /** The camera angles the profile avatar mirrors. */
 export type CameraLook = {
@@ -70,6 +93,7 @@ type PlayerControlsProps = {
   paused: boolean;
   fov: number;
   onWalkChange?: (walking: boolean) => void;
+  onSitChange?: (seated: boolean) => void;
   cameraLookRef: { current: CameraLook };
   /**
    * Filled with the guarded lock request so the overlays can use it. `force`
@@ -83,6 +107,111 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
 
+const SIT_PROMPT_WIDTH = 0.92;
+const SIT_PROMPT_HEIGHT = 0.235;
+/** Matches the cake's floating prompt: rose plate, hairline light border. */
+const SIT_PROMPT_FILL = "rgba(194, 59, 92, 0.9)";
+const SIT_PROMPT_BORDER = "rgba(255, 199, 212, 0.6)";
+const SIT_PROMPT_TEXT = "#fff2f5";
+const PROMPT_FONT = '"Montenegrin Gothic One", serif';
+
+/**
+ * The sit cue hangs above the sofa as a world-space billboard. It belongs to
+ * the room that way, so it follows the sofa in every room and turns with the
+ * camera instead of sitting in a fixed corner of the screen. Plate, border and
+ * label are drawn into one texture, which keeps the hairline border crisp at a
+ * small size and the whole chip to a single mesh.
+ */
+function SofaSitPrompt() {
+  const [texture, setTexture] = useState<CanvasTexture | null>(null);
+  const label = CONTENT.ui.prompts.sit;
+
+  useLayoutEffect(() => {
+    let cancelled = false;
+    let drawn: CanvasTexture | null = null;
+
+    const draw = () => {
+      if (cancelled) return;
+
+      const canvas = document.createElement("canvas");
+      canvas.width = 512;
+      canvas.height = Math.round(
+        (512 * SIT_PROMPT_HEIGHT) / SIT_PROMPT_WIDTH,
+      );
+
+      const context = canvas.getContext("2d");
+      if (!context) return;
+
+      const { width, height } = canvas;
+      const inset = 4;
+      const radius = height * 0.26;
+
+      context.clearRect(0, 0, width, height);
+
+      context.beginPath();
+      context.roundRect(
+        inset,
+        inset,
+        width - inset * 2,
+        height - inset * 2,
+        radius,
+      );
+      context.fillStyle = SIT_PROMPT_FILL;
+      context.fill();
+      context.lineWidth = 3;
+      context.strokeStyle = SIT_PROMPT_BORDER;
+      context.stroke();
+
+      const fontSize = Math.round(height * 0.34);
+      context.font = `700 ${fontSize}px ${PROMPT_FONT}`;
+      context.fillStyle = SIT_PROMPT_TEXT;
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillText(label, width / 2, height / 2 + 1);
+
+      const next = new CanvasTexture(canvas);
+      next.colorSpace = SRGBColorSpace;
+      next.anisotropy = 4;
+
+      const previous = drawn;
+      drawn = next;
+      setTexture(next);
+      previous?.dispose();
+    };
+
+    draw();
+
+    // Canvas2D falls back silently before the webfont lands, so redraw once it
+    // settles, success or failure.
+    if (typeof document.fonts?.load === "function") {
+      document.fonts
+        .load(`700 40px ${PROMPT_FONT}`)
+        .then(draw, () => undefined);
+    }
+
+    return () => {
+      cancelled = true;
+      drawn?.dispose();
+    };
+  }, [label]);
+
+  if (!texture) return null;
+
+  return (
+    <Billboard position={[SOFA.x, SOFA.height + 0.5, SOFA.z]}>
+      <mesh>
+        <planeGeometry args={[SIT_PROMPT_WIDTH, SIT_PROMPT_HEIGHT]} />
+        <meshBasicMaterial
+          map={texture}
+          transparent
+          depthWrite={false}
+          toneMapped={false}
+        />
+      </mesh>
+    </Billboard>
+  );
+}
+
 export function PlayerControls({
   roomId,
   onEnter,
@@ -94,6 +223,7 @@ export function PlayerControls({
   paused,
   fov,
   onWalkChange,
+  onSitChange,
   cameraLookRef,
   lockRequestRef,
 }: PlayerControlsProps) {
@@ -108,6 +238,14 @@ export function PlayerControls({
   const lastUnlockAt = useRef(0);
   const walkingRef = useRef(false);
   const walkChangeRef = useRef(onWalkChange);
+  const seatedRef = useRef(false);
+  const seatedChangeRef = useRef(onSitChange);
+  const standPosition = useRef(new Vector3());
+  const standRotation = useRef(new Quaternion());
+  const seatRay = useRef(new Raycaster());
+  const seatHit = useRef(new Vector3());
+  const screenCenter = useRef(new Vector2(0, 0));
+  const [seated, setSeated] = useState(false);
 
   const supportsPointerLock = useMemo(
     () =>
@@ -129,6 +267,65 @@ export function PlayerControls({
   useEffect(() => {
     walkChangeRef.current = onWalkChange;
   }, [onWalkChange]);
+
+  useEffect(() => {
+    seatedChangeRef.current = onSitChange;
+  }, [onSitChange]);
+
+  const standUp = useCallback(() => {
+    if (!seatedRef.current) return;
+
+    seatedRef.current = false;
+    const camera = cameraRef.current;
+    if (camera) {
+      camera.position.copy(standPosition.current);
+      camera.quaternion.copy(standRotation.current);
+    }
+    setSeated(false);
+    seatedChangeRef.current?.(false);
+  }, []);
+
+  const sitDown = useCallback(() => {
+    const camera = cameraRef.current;
+    if (!camera || seatedRef.current) return;
+
+    standPosition.current.copy(camera.position);
+    standRotation.current.copy(camera.quaternion);
+    seatedRef.current = true;
+    keysRef.current = {};
+    airborne.current = false;
+    verticalVelocity.current = 0;
+
+    if (walkingRef.current) {
+      walkingRef.current = false;
+      walkChangeRef.current?.(false);
+    }
+
+    camera.position.set(SOFA.x, SIT_EYE_HEIGHT, SOFA.z + 0.05);
+    camera.rotation.set(0, Math.PI, 0, "YXZ");
+    cameraLookRef.current.yaw = Math.PI;
+    cameraLookRef.current.pitch = 0;
+    setSeated(true);
+    seatedChangeRef.current?.(true);
+  }, [cameraLookRef]);
+
+  const trySit = useCallback(() => {
+    const camera = cameraRef.current;
+    if (!camera || seatedRef.current) return false;
+    // Only the open side of the sofa counts, so a click behind it stays a click.
+    if (camera.position.z < SOFA.z + SOFA.depth / 2) return false;
+    if (Math.hypot(camera.position.x - SOFA.x, camera.position.z - SOFA.z) > SIT_RANGE) {
+      return false;
+    }
+
+    seatRay.current.setFromCamera(screenCenter.current, camera);
+    if (!seatRay.current.ray.intersectBox(SOFA_SEAT_BOX, seatHit.current)) {
+      return false;
+    }
+
+    sitDown();
+    return true;
+  }, [sitDown]);
 
   useEffect(() => {
     return () => {
@@ -197,6 +394,11 @@ export function PlayerControls({
 
     verticalVelocity.current = 0;
     airborne.current = false;
+    if (seatedRef.current) {
+      seatedRef.current = false;
+      setSeated(false);
+      seatedChangeRef.current?.(false);
+    }
     cameraLookRef.current.yaw = 0;
     cameraLookRef.current.pitch = 0;
     focusedRef.current = false;
@@ -212,6 +414,14 @@ export function PlayerControls({
           target.tagName === "TEXTAREA" ||
           target.isContentEditable)
       ) {
+        return;
+      }
+
+      if (seatedRef.current) {
+        if (event.code === "ShiftLeft" || event.code === "ShiftRight") {
+          event.preventDefault();
+          standUp();
+        }
         return;
       }
 
@@ -260,7 +470,7 @@ export function PlayerControls({
       window.removeEventListener("keyup", handleKeyUp);
       window.removeEventListener("blur", clearKeys);
     };
-  }, [tryEnter]);
+  }, [standUp, tryEnter]);
 
   useEffect(() => {
     const canvas = gl.domElement;
@@ -325,6 +535,7 @@ export function PlayerControls({
       if (!onRoom) return;
 
       if (document.pointerLockElement) {
+        if (trySit()) return;
         if (focusedRef.current) onEnter();
         return;
       }
@@ -342,11 +553,27 @@ export function PlayerControls({
       window.removeEventListener("pointerup", handleTouchUp);
       window.removeEventListener("pointercancel", handleTouchUp);
     };
-  }, [gl, euler, onEnter, sensitivity, requestLock]);
+  }, [gl, euler, onEnter, sensitivity, requestLock, trySit]);
 
   useFrame((_, delta) => {
     const camera = cameraRef.current;
     if (!camera) return;
+
+    // Seated: keep mouse look, but freeze walking, physics and the door cue.
+    if (seatedRef.current) {
+      euler.setFromQuaternion(camera.quaternion, "YXZ");
+      cameraLookRef.current.yaw = euler.y;
+      cameraLookRef.current.pitch = euler.x;
+      if (walkingRef.current) {
+        walkingRef.current = false;
+        walkChangeRef.current?.(false);
+      }
+      if (focusedRef.current) {
+        focusedRef.current = false;
+        onFocusChange(false);
+      }
+      return;
+    }
 
     const step = Math.min(delta, 0.05);
     const keys = keysRef.current;
@@ -458,6 +685,7 @@ export function PlayerControls({
       focusedRef.current = focused;
       onFocusChange(focused);
     }
+
   });
 
   return (
@@ -469,6 +697,11 @@ export function PlayerControls({
         near={0.08}
         far={900}
       />
+
+      {/* The cue hangs in the room above the sofa, in every room, and turns
+          with the camera so it reads from any side. */}
+      {seated ? null : <SofaSitPrompt />}
+
       {supportsPointerLock ? (
         <PointerLockControls
           ref={controlsRef}
