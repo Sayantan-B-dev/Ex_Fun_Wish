@@ -163,21 +163,22 @@ Use art direction first, effects second.
 - Let the door swing on its hinge as the visitor enters with the door sound, then use one short fade for the room change. Skip the hinge animation under reduced motion.
 - Keep viewer preferences (look sensitivity, WASD speed, field of view), the profile card and the short room message in one menu. It opens on first load and on `Esc`. Closing it leaves the room paused behind a centred “Click to interact” prompt: the browser refuses a fresh pointer lock requested from the same `Esc` press, so the click is the reliable way back in. A quiet walk loop overlays the root music only while the player's horizontal movement actually changes position, so walls and furniture do not produce footsteps.
 - Keep the next room title or destination visible enough to orient the visitor after the transition.
-- Do not make a long, silent intro or image crawl mandatory before users can continue. The one intentional wait is the all-room preload; it must show real progress and reveal the room as soon as every asset and shader is warm.
+- Do not make a long, silent intro or image crawl mandatory before users can continue. The one intentional wait is the intro preload of the core assets plus the landing room; it must show real progress and reveal the room as soon as they are warm.
 - Respect reduced-motion preferences by shortening or disabling non-essential movement.
 
 ## 12. Intro and loading reveal
 
-The intro is the one blocking wait, because it loads all three rooms before the first frame:
+The intro is the one blocking wait, and it loads only the core assets plus the room the visitor lands in:
 
 1. Show the server-rendered HTML/CSS intro immediately.
-2. Measure every asset with `HEAD` and preload all models, photos and only the opening music track through one shared module; fetch the next two tracks while the current one plays.
-3. Show a real byte percentage, completed assets, total assets and the current file.
+2. Read the checked-in file index once and preload the `core` scope plus the landing room through one shared module.
+3. Show completed files, total files and the current file; never fake progress.
 4. Cap oversized textures at runtime while keeping every authored map, then release replaced decoded originals.
 5. Compile shaders and paint a few frames behind the intro.
-6. Reveal the room once it is warm; door transitions never fetch assets again.
+6. Reveal the room once it is warm, then warm the other two rooms in the background, at low concurrency and in door order.
+7. When a door points at a room that is still warming, the door waits and shows that room's real progress instead of starting a fetch inside the transition.
 
-Keep the HTML shell server-rendered by Next.js and the 3D layer client-only. A visitor should see an intentional background and loading state before the WebGL scene hydrates. Keep the intro as a separate, replaceable module. It must not become entangled with room geometry or room content.
+Keep the HTML shell server-rendered by Next.js and the 3D layer client-only. A visitor should see an intentional background and loading state before the WebGL scene hydrates. Keep the intro as a separate, replaceable module. It must not become entangled with room geometry or room content. The active tier is chosen once per page load: Save-Data, a 2G/3G connection or a coarse pointer selects the reduced `-low.glb` exports, and the index marks those entries `low` while files without a reduced version are `both`. The intro and the background warmers never fetch the other tier.
 
 ## 13. Responsive and performance expectations
 
@@ -228,7 +229,7 @@ src/app/page.tsx                  server component, hidden page heading, static 
        │         ├─ CakeBurst     random happy-emoji waves after a cake is eaten
        │         ├─ SpaceTheater  wishes-room button, space screen, picture-driven lights
        │         └─ Door          procedural glossy door, destination label, hinge swing
-       ├─ src/scene/assets.ts    one preload pass, real bytes, texture cap, caches
+       ├─ src/scene/assets.ts    scoped index, per-room readiness, texture cap, caches
        ├─ IntroOverlay            HTML intro and real asset progress until the scene is warm
        ├─ OptionsDialog           Esc menu: profile, settings (incl. FOV), controls
        ├─ PauseOverlay            paused prompt: blurred room, click to interact, menu shortcut
@@ -241,9 +242,9 @@ src/tests/rooms.test.ts           loop, label, and placeholder checks
 
 **Data flow:** `content/rooms.ts` defines `greatness -> birthday -> wishes -> greatness` and each room's content. `SceneRoot` owns the active room. The door label is computed from the current room's `next` field, so the visible destination and the actual destination cannot drift. The 3D door and the HTML button call the same transition function.
 
-**Loading and failure:** the server renders the page shell. `SceneRoot` checks WebGL in the browser, preloads every room through `scene/assets.ts` while the intro reports real progress, compiles shaders, then mounts the Canvas and reveals the room. If WebGL is missing, the page shows a plain HTML fallback. A failed model or photo costs one prop, never the room. The door is reached in the room itself: click it, or walk close and press `E` once the prompt appears. The menu repeats which room the door leads to and is always one `Esc` away.
+**Loading and failure:** the server renders the page shell. `SceneRoot` checks WebGL in the browser, preloads the core assets plus the landing room through `scene/assets.ts` while the intro reports real progress, compiles shaders, then mounts the Canvas and reveals the room. The other two rooms warm in the background at low concurrency; a door whose room is still warming waits with that room's progress. If WebGL is missing, the page shows a plain HTML fallback. A failed model or photo costs one prop, never the room. The door is reached in the room itself: click it, or walk close and press `E` once the prompt appears. The menu repeats which room the door leads to and is always one `Esc` away.
 
-**Root music:** `content/music.ts` scans every audio file in `public/music` at build/start time and sorts it alphabetically; the page passes that playlist to the scene. `scene/assets.ts` downloads only the opening track during the intro and keeps a blob URL for each downloaded file; while a track plays, `scene/useMusic.ts` asks it for only the next two tracks. The same hook owns one persistent audio element so playback survives room changes and loops the playlist. Playback is wanted by default, with a retry on `canplay` and on the first pointer or key gesture because browsers block autoplay. `components/MusicControls.tsx` sits in the Esc menu footer and exposes previous, play/pause, next, mute, the current track, a seek timer and a volume slider. `components/OptionsDialog.tsx` passes those controls through from `SceneRoot`. `scene/useSfx.ts` owns the looping oiia track, the walking loop, and the pet, balloon-pop, cake-eating, cake-summon, book-opening and door effects; the oiia loop plays over the root music without interrupting it.
+**Root music:** `content/music.ts` scans every audio file in `public/music` at build/start time and sorts it alphabetically; the page passes that playlist to the scene. `scene/assets.ts` caches a blob URL for each downloaded track, and `scene/useMusic.ts` asks it for only the next two tracks while one plays, so the intro never waits for music and the first track streams in on demand. The same hook owns one persistent audio element so playback survives room changes and loops the playlist. Playback is wanted by default, with a retry on `canplay` and on the first pointer or key gesture because browsers block autoplay. `components/MusicControls.tsx` sits in the Esc menu footer and exposes previous, play/pause, next, mute, the current track, a seek timer and a volume slider. `components/OptionsDialog.tsx` passes those controls through from `SceneRoot`. `scene/useSfx.ts` owns the looping oiia track, the walking loop, and the pet, balloon-pop, cake-eating, cake-summon, book-opening and door effects; the oiia loop plays over the root music without interrupting it.
 
 **Space cinema:** the wishes room carries a red button on the wall beside its door. Aiming at it and clicking (or tapping it) starts `public/vid/oiiaoiia.mp4` on a screen that hangs in the space beyond the balcony glass, square to the sofa, looping with its own audio track; the same button pauses it. The element and its `VideoTexture` are built on the first press with `preload="none"`, so pressing the button — not the intro — pays for the file, and the browser streams it in range requests instead of waiting for the whole 13 MB: the screen appears on the first decoded frame, and the button blinks faster until then. One point light sits between the glass and the picture, samples the playing frame four times a second for its colour, and follows its brightness every frame, so the room reads as a cinema in space. Its audio sits a tenth below the authored level, so the show stays under the root playlist. While the screen plays, the root playlist is paused and resumes when the screen stops or the room is left.
 

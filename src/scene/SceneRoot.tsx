@@ -32,6 +32,7 @@ import { BirthdayRoom } from "@/rooms/BirthdayRoom";
 import { GreatnessRoom } from "@/rooms/GreatnessRoom";
 import { WishesRoom } from "@/rooms/WishesRoom";
 import { useAssets } from "@/scene/useAssets";
+import { whenRoomReady } from "@/scene/assets";
 import { useMusic } from "@/scene/useMusic";
 import { useSfx } from "@/scene/useSfx";
 import { PlayerControls, type CameraLook } from "./PlayerControls";
@@ -209,6 +210,8 @@ export default function SceneRoot({ musicTracks }: SceneRootProps) {
   const [sceneReady, setSceneReady] = useState(false);
   const [introFaded, setIntroFaded] = useState(false);
   const [doorOpening, setDoorOpening] = useState(false);
+  // Set while the door waits for a room still warming in the background.
+  const [preparingRoom, setPreparingRoom] = useState<RoomId | null>(null);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [sensitivity, setSensitivity] = useState(defaultSensitivity);
   const [moveSpeed, setMoveSpeed] = useState(defaultMoveSpeed);
@@ -235,15 +238,12 @@ export default function SceneRoot({ musicTracks }: SceneRootProps) {
     getServerWebGLStatus,
   );
   const portrait = useTouchPortrait();
-  // Only the opening track blocks the intro; later tracks are warmed while
-  // the current song plays, two at a time.
-  const initialMusicUrls = useMemo(() => {
-    const first = musicTracks[0]?.url;
-    return first ? [first] : [];
-  }, [musicTracks]);
   // While the rotate gate is up the room preload stays off: the page is about
   // to reload into landscape, so that work would be thrown away.
-  const assets = useAssets(webglStatus === "ready" && !portrait, initialMusicUrls);
+  const assets = useAssets(
+    START_ROOM,
+    webglStatus === "ready" && !portrait,
+  );
   const assetsReady = assets.ready;
   const music = useMusic(musicTracks, assetsReady);
   const {
@@ -457,41 +457,61 @@ export default function SceneRoot({ musicTracks }: SceneRootProps) {
     if (transitionRef.current) return;
 
     transitionRef.current = true;
-    playDoor();
     setDoorFocused(false);
-    const reduceMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const next = ROOMS[ROOMS[activeRoom].next];
 
-    if (reduceMotion) {
-      setActiveRoom(next.id);
-      transitionRef.current = false;
+    const begin = () => {
+      setPreparingRoom(null);
+      playDoor();
+      const reduceMotion =
+        typeof window !== "undefined" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      if (reduceMotion) {
+        setActiveRoom(next.id);
+        transitionRef.current = false;
+        return;
+      }
+
+      setDoorOpening(true);
+
+      // The curtain needs one painted frame at opacity 0 before it is raised,
+      // otherwise the browser commits both values at once and nothing fades.
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => setFading(true));
+      });
+
+      if (sequenceTimer.current) clearTimeout(sequenceTimer.current);
+      sequenceTimer.current = setTimeout(() => {
+        setActiveRoom(next.id);
+        setDoorOpening(false);
+
+        // Give the new room a painted frame while the screen is still black.
+        sequenceTimer.current = setTimeout(() => {
+          setFading(false);
+          sequenceTimer.current = setTimeout(() => {
+            transitionRef.current = false;
+          }, FADE_MS);
+        }, 240);
+      }, DOOR_OPEN_MS + FADE_MS);
+    };
+
+    // The intro only warms the landing room; if the visitor reaches the next
+    // door before its files are down, keep them here with real progress instead
+    // of starting a fetch on a room that would render empty.
+    if (assets.rooms[next.id] === "ready") {
+      begin();
       return;
     }
 
-    setDoorOpening(true);
-
-    // The curtain needs one painted frame at opacity 0 before it is raised,
-    // otherwise the browser commits both values at once and nothing fades.
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => setFading(true));
-    });
-
-    if (sequenceTimer.current) clearTimeout(sequenceTimer.current);
-    sequenceTimer.current = setTimeout(() => {
-      setActiveRoom(next.id);
-      setDoorOpening(false);
-
-      // Give the new room a painted frame while the screen is still black.
-      sequenceTimer.current = setTimeout(() => {
-        setFading(false);
-        sequenceTimer.current = setTimeout(() => {
-          transitionRef.current = false;
-        }, FADE_MS);
-      }, 240);
-    }, DOOR_OPEN_MS + FADE_MS);
-  }, [activeRoom, playDoor]);
+    setPreparingRoom(next.id);
+    void whenRoomReady(next.id)
+      .then(begin)
+      .catch(() => {
+        setPreparingRoom(null);
+        transitionRef.current = false;
+      });
+  }, [activeRoom, assets.rooms, playDoor]);
 
   const coarsePointer = isCoarsePointer();
   // The touch HUD has no room for a hint; its controls are on screen and
@@ -659,7 +679,17 @@ export default function SceneRoot({ musicTracks }: SceneRootProps) {
                 />
               ) : null}
 
-              {doorFocused && !coarsePointer ? (
+              {preparingRoom ? (
+                <div
+                  aria-live="polite"
+                  className="glass-chip absolute left-1/2 top-[56%] w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-md px-4 py-2 text-center text-sm font-medium text-[#f6ebdd] shadow-lg"
+                >
+                  Preparing {ROOMS[preparingRoom].title}
+                  <span className="ml-1.5 text-[#c99b52]">
+                    {Math.round(assets.roomProgress[preparingRoom] ?? 0)}%
+                  </span>
+                </div>
+              ) : doorFocused && !coarsePointer ? (
                 <div className="glass-chip absolute left-1/2 top-[56%] w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-md px-4 py-2 text-center text-sm font-medium text-[#f6ebdd] shadow-lg">
                   Press{" "}
                   <kbd className="rounded border border-[#f6ebdd]/25 bg-[#f6ebdd]/10 px-1.5 py-0.5 font-sans text-xs">

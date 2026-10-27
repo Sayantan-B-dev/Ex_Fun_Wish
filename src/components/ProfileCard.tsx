@@ -111,7 +111,7 @@ function AvatarModel({
 
 type ProfileAvatarProps = {
   lookRef: { current: CameraLook };
-  /** Defers the 4.7 MB model on first paint; the menu asks for it at once. */
+  /** Defers the model on first paint; the menu asks for it at once. */
   delayMs?: number;
   /** Lets the menu visitor drag the model instead of only watching it spin. */
   interactive?: boolean;

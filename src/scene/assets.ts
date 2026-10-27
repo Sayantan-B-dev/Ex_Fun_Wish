@@ -1,6 +1,7 @@
 "use client";
 
-import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import {
   CanvasTexture,
   Mesh,
@@ -11,27 +12,46 @@ import {
   type Material,
   type Object3D,
 } from "three";
+import { ROOM_ORDER, START_ROOM, type RoomId } from "@/content/rooms";
+import { getModelUrlForTier } from "@/content/models";
 import {
   mergeModelByMaterial,
   prepareModel,
   type PrepareOptions,
 } from "@/components/modelUtils";
 
+/** `core` is needed by every room; the rest match a room id. */
+export type AssetScope = "core" | RoomId;
+
+export type RoomLoadStatus = "pending" | "loading" | "ready";
+
+/** `low` swaps in the reduced model exports for slow links and touch devices. */
+export type AssetTier = "low" | "high";
+
 export type AssetState = {
+  /** True once the core and the starting room are cached. */
   ready: boolean;
-  /** 0–100, divided into one equal section per file in the index. */
+  /** 0–100, divided into one equal section per file the intro waits for. */
   percent: number;
   completed: number;
   count: number;
   current: string;
   failed: number;
+  /** Per-room readiness, so the door can wait for its destination. */
+  rooms: Record<RoomId, RoomLoadStatus>;
+  roomProgress: Record<RoomId, number>;
 };
 
 export type FileIndexEntry = {
   index: number;
-  type: "model" | "image" | "video" | "music";
+  type: "model" | "image" | "video";
+  scope: AssetScope;
+  /** `both` means the file is needed by every tier. */
+  tier: AssetTier | "both";
   url: string;
   size: number;
+  /** Human-readable copy of `size`, e.g. "4.69 MB"; display only. */
+  sizeLabel: string;
   niceName: string;
 };
 
@@ -39,14 +59,6 @@ export type FileIndex = {
   version: number;
   totalFiles: number;
   files: FileIndexEntry[];
-};
-
-export type AssetLoadStats = {
-  totalFiles: number;
-  completed: number;
-  failed: number;
-  currentFile: string;
-  percent: number;
 };
 
 /** 1024² source textures are capped here so huge skyboxes stay affordable. */
@@ -63,8 +75,60 @@ const preparedCache = new Map<string, Object3D>();
 const mergedCache = new Map<string, Object3D>();
 const optimisedTextures = new WeakMap<Texture, Texture>();
 
-let fileIndex: FileIndex | null = null;
-let preloadFileList: FileIndexEntry[] = [];
+let indexPromise: Promise<FileIndexEntry[]> | null = null;
+let startRoomId: RoomId = START_ROOM;
+let failedCount = 0;
+let activeTier: AssetTier | null = null;
+
+/**
+ * One tier per page load: a metered/slow connection or a touch device gets the
+ * reduced exports. Cached so a connection change mid-session cannot swap URLs
+ * under a half-built cache.
+ */
+export function getAssetTier(): AssetTier {
+  activeTier ??= detectTier();
+  return activeTier;
+}
+
+function detectTier(): AssetTier {
+  if (typeof window === "undefined") return "high";
+
+  const connection = (
+    navigator as Navigator & {
+      connection?: { saveData?: boolean; effectiveType?: string };
+    }
+  ).connection;
+
+  if (connection?.saveData) return "low";
+  if (/^(slow-)?2g$|^3g$/.test(connection?.effectiveType ?? "")) return "low";
+  if (window.matchMedia?.("(pointer: coarse)").matches) return "low";
+
+  return "high";
+}
+
+function matchesTier(file: FileIndexEntry) {
+  // An older cached index has no tier field; keeping those files loads the
+  // full exports instead of an empty room.
+  return !file.tier || file.tier === "both" || file.tier === getAssetTier();
+}
+
+function resolveModelUrl(url: string) {
+  return getModelUrlForTier(url, getAssetTier() === "low");
+}
+
+const roomPromises = new Map<RoomId, Promise<void>>();
+
+function roomStatusMap(status: RoomLoadStatus) {
+  return Object.fromEntries(
+    ROOM_ORDER.map((id) => [id, status]),
+  ) as Record<RoomId, RoomLoadStatus>;
+}
+
+function roomProgressMap(progress: number) {
+  return Object.fromEntries(
+    ROOM_ORDER.map((id) => [id, progress]),
+  ) as Record<RoomId, number>;
+}
 
 let assetState: AssetState = {
   ready: false,
@@ -73,6 +137,8 @@ let assetState: AssetState = {
   count: 0,
   current: "",
   failed: 0,
+  rooms: roomStatusMap("pending"),
+  roomProgress: roomProgressMap(0),
 };
 
 const listeners = new Set<(state: AssetState) => void>();
@@ -92,9 +158,13 @@ async function loadFileIndex(): Promise<FileIndexEntry[]> {
   const response = await fetch(publicUrl("/fetch_file_index.json"));
   if (!response.ok) throw new Error(`HTTP ${response.status} loading file index`);
   const index: FileIndex = await response.json();
-  fileIndex = index;
-  preloadFileList = index.files;
   return index.files;
+}
+
+/** ONE index fetch shared by the intro gate and the background room warmers. */
+function getIndex() {
+  indexPromise ??= loadFileIndex();
+  return indexPromise;
 }
 
 /** Smallest-file-first dispatch so the progress bar fills from the quick wins. */
@@ -137,17 +207,11 @@ async function runLimited(tasks: (() => Promise<void>)[], limit: number) {
   await Promise.all(workers);
 }
 
-export function preloadAssets(
-  extraMusicUrls: readonly string[] = [],
-): Promise<void> {
+export function preloadAssets(startRoom: RoomId = START_ROOM): Promise<void> {
   if (preloadPromise) return preloadPromise;
 
-  if (assetState.ready) {
-    preloadPromise = Promise.resolve();
-    return preloadPromise;
-  }
-
-  preloadPromise = runPreload(extraMusicUrls).catch((error) => {
+  startRoomId = startRoom;
+  preloadPromise = runPreload(startRoom).catch((error) => {
     console.error("Asset preload failed", error);
     publish({ ready: true, percent: 100 });
   });
@@ -155,125 +219,45 @@ export function preloadAssets(
   return preloadPromise;
 }
 
-async function runPreload(extraMusicUrls: readonly string[]) {
-  const files = await loadFileIndex();
-  const totalFiles = files.length;
-
-  // Merge any extra music URLs (the opening track comes from the index already;
-  // later tracks are warmed outside the intro via preloadMusic, so this branch
-  // is really here for forwards-compatibility rather than the current call site).
-  const loadingList = extraMusicUrls.length > 0
-    ? [...files, ...extraMusicUrls.map((url, i) => ({
-        index: files.length + i,
-        type: "music" as const,
-        url,
-        size: 0,
-        niceName: url.split("/").pop() ?? "music",
-      }))]
-    : files;
-
-  const dispatch = dispatchOrder(loadingList);
-  const sectionSize = 100 / dispatch.length;
-
-  // Concurrency scales down for huge files so one 19 MB skybox does not starve
-  // the dozens of tiny frames and wall textures that can render the room usable.
-  const cores = navigator.hardwareConcurrency ?? 4;
-  const heavyCount = dispatch.filter((f) => f.size > 5_000_000).length;
-  const lightCount = dispatch.length - heavyCount;
-  const limit = Math.max(
-    2,
-    Math.min(cores, lightCount > heavyCount * 2 ? 6 : 4),
+async function runPreload(startRoom: RoomId) {
+  const files = await getIndex();
+  // Only the core plus the room the visitor lands in is allowed to block the
+  // intro. The door order is walked in the background after the reveal.
+  const gate = files.filter(
+    (file) =>
+      (file.scope === "core" || file.scope === startRoom) && matchesTier(file),
   );
+  const dispatch = dispatchOrder(gate);
+  const cores = navigator.hardwareConcurrency ?? 4;
+  const limit = Math.max(3, Math.min(6, cores));
 
-  const completedSet = new Set<number>();
+  publish({
+    count: dispatch.length,
+    completed: 0,
+    percent: 0,
+    current: dispatch[0]?.niceName ?? "",
+    failed: failedCount,
+  });
+
   let completed = 0;
-  let failed = 0;
   let lastPublish = 0;
 
-  const reportDone = (entry: FileIndexEntry) => {
+  const tasks = dispatch.map((entry) => async () => {
+    await loadEntry(entry);
     completed += 1;
-    completedSet.add(entry.index);
 
     const now = performance.now();
-    const shouldThrottle = now - lastPublish < 80;
+    const final = completed === dispatch.length;
+    if (!final && now - lastPublish < 80) return;
     lastPublish = now;
 
-    const percent = Math.min(100, Math.round((completed / dispatch.length) * 100));
-
-    if (!shouldThrottle || completed === dispatch.length) {
-      publish({
-        percent,
-        completed,
-        count: dispatch.length,
-        current: entry.niceName,
-        failed,
-      });
-    }
-  };
-
-  const loadModel = async (entry: FileIndexEntry) => {
-    try {
-      const gltf: GLTF = await new GLTFLoader().loadAsync(entry.url, (event) => {
-        // Per-file progress tick during GLB download (optional; the section
-        // mark happens on completion so the bar reads as clean blocks).
-      });
-
-      try {
-        optimiseScene(gltf.scene);
-      } catch (error) {
-        console.warn(`Could not optimise ${entry.url}`, error);
-      }
-      modelCache.set(entry.url, gltf.scene);
-      animationCache.set(entry.url, gltf.animations ?? []);
-    } catch (error) {
-      failed += 1;
-      console.warn(`Could not load ${entry.url}`, error);
-    } finally {
-      reportDone(entry);
-    }
-  };
-
-  const loadImage = async (entry: FileIndexEntry) => {
-    try {
-      const texture = await new TextureLoader().loadAsync(entry.url, () => {
-        // Per-file progress tick during image download.
-      });
-
-      texture.colorSpace = SRGBColorSpace;
-      texture.anisotropy = 1;
-      const optimised = optimiseTexture(texture, IMAGE_TEXTURE_SIZE);
-      if (optimised !== texture) disposeTexture(texture);
-      imageCache.set(entry.url, optimised);
-    } catch (error) {
-      failed += 1;
-      console.warn(`Could not load ${entry.url}`, error);
-    } finally {
-      reportDone(entry);
-    }
-  };
-
-  const loadMedia = async (entry: FileIndexEntry) => {
-    try {
-      await cacheMediaFile(entry.url);
-    } catch (error) {
-      failed += 1;
-      console.warn(`Could not load ${entry.url}`, error);
-    } finally {
-      reportDone(entry);
-    }
-  };
-
-  const classify = (entry: FileIndexEntry): "model" | "image" | "media" => {
-    if (entry.type === "model") return "model";
-    if (entry.type === "image") return "image";
-    return "media";
-  };
-
-  const tasks: (() => Promise<void>)[] = dispatch.map((entry) => {
-    const kind = classify(entry);
-    if (kind === "model") return () => loadModel(entry);
-    if (kind === "image") return () => loadImage(entry);
-    return () => loadMedia(entry);
+    publish({
+      percent: Math.min(100, Math.round((completed / dispatch.length) * 100)),
+      completed,
+      count: dispatch.length,
+      current: entry.niceName,
+      failed: failedCount,
+    });
   });
 
   await runLimited(tasks, limit);
@@ -284,19 +268,148 @@ async function runPreload(extraMusicUrls: readonly string[]) {
     completed: dispatch.length,
     count: dispatch.length,
     current: "",
-    failed,
+    failed: failedCount,
   });
+
+  publishRoom(startRoom, "ready", 100);
+
+  // Let the reveal paint before the other rooms compete for bandwidth.
+  window.setTimeout(() => {
+    void warmOtherRooms(startRoom);
+  }, 1400);
+}
+
+/** Every room except the one already cached, in door order. */
+async function warmOtherRooms(startRoom: RoomId) {
+  for (const room of ROOM_ORDER) {
+    if (room === startRoom) continue;
+    await loadRoom(room);
+  }
+}
+
+/**
+ * Load one room's files at low concurrency. Safe to call early: the promise is
+ * cached, so a door click while the warmer is mid-room just awaits the same run.
+ */
+function loadRoom(room: RoomId): Promise<void> {
+  if (room === startRoomId) return preloadPromise ?? Promise.resolve();
+
+  const existing = roomPromises.get(room);
+  if (existing) return existing;
+
+  const promise = (async () => {
+    const files = (await getIndex()).filter(
+      (file) => file.scope === room && matchesTier(file),
+    );
+    if (files.length === 0) {
+      publishRoom(room, "ready", 100);
+      return;
+    }
+
+    publishRoom(room, "loading", 0);
+    const dispatch = dispatchOrder(files);
+    let done = 0;
+
+    await runLimited(
+      dispatch.map((entry) => async () => {
+        await loadEntry(entry);
+        done += 1;
+        publishRoom(
+          room,
+          "loading",
+          Math.round((done / dispatch.length) * 100),
+        );
+      }),
+      2,
+    );
+
+    publishRoom(room, "ready", 100);
+  })().catch((error) => {
+    // A failed room still opens its door; the missing prop is the only loss.
+    console.warn(`Could not warm ${room}`, error);
+    publishRoom(room, "ready", 100);
+  });
+
+  roomPromises.set(room, promise);
+  return promise;
+}
+
+/** Resolves when a room is cached, or immediately if it already is. */
+export function whenRoomReady(room: RoomId): Promise<void> {
+  return loadRoom(room);
+}
+
+function publishRoom(
+  room: RoomId,
+  status: RoomLoadStatus,
+  progress: number,
+) {
+  publish({
+    rooms: { ...assetState.rooms, [room]: status },
+    roomProgress: { ...assetState.roomProgress, [room]: progress },
+    failed: failedCount,
+  });
+}
+
+let gltfLoader: GLTFLoader | null = null;
+
+function getGltfLoader() {
+  if (!gltfLoader) {
+    gltfLoader = new GLTFLoader();
+    // The reduced exports are Draco-compressed. The decoder files live in
+    // public/draco and are fetched only when a Draco file is actually parsed.
+    const draco = new DRACOLoader();
+    draco.setDecoderPath("/draco/");
+    gltfLoader.setDRACOLoader(draco);
+  }
+  return gltfLoader;
+}
+
+/** One file, no state. Returns false when the loader gave up so callers can count. */
+async function loadEntry(entry: FileIndexEntry) {
+  try {
+    if (entry.type === "model") {
+      const gltf = await getGltfLoader().loadAsync(entry.url);
+
+      try {
+        optimiseScene(gltf.scene);
+      } catch (error) {
+        console.warn(`Could not optimise ${entry.url}`, error);
+      }
+
+      modelCache.set(entry.url, gltf.scene);
+      animationCache.set(entry.url, gltf.animations ?? []);
+    } else if (entry.type === "image") {
+      const texture = await new TextureLoader().loadAsync(entry.url);
+
+      texture.colorSpace = SRGBColorSpace;
+      texture.anisotropy = 1;
+      const optimised = optimiseTexture(texture, IMAGE_TEXTURE_SIZE);
+      if (optimised !== texture) disposeTexture(texture);
+      imageCache.set(entry.url, optimised);
+    } else {
+      await cacheMediaFile(entry.url);
+    }
+
+    return true;
+  } catch (error) {
+    failedCount += 1;
+    console.warn(`Could not load ${entry.url}`, error);
+    return false;
+  }
 }
 
 /** Throws when the file failed; the model/frame boundary turns that into a gap. */
 /** Null while the cache is empty (HMR re-evaluates this module mid-scene). */
 export function getModelScene(url: string) {
+  url = resolveModelUrl(url);
   const scene = modelCache.get(url);
   if (!scene) return null;
   return scene;
 }
 
 export function getModelAnimations(url: string) {
+  url = resolveModelUrl(url);
   return animationCache.get(url) ?? [];
 }
 
@@ -398,6 +511,7 @@ function prepareKey(url: string, options: PrepareOptions) {
  * of the data instead of four or eight.
  */
 export function getPreparedModel(url: string, options: PrepareOptions) {
+  url = resolveModelUrl(url);
   const scene = getModelScene(url);
   if (!scene) return null;
 
@@ -414,6 +528,7 @@ export function getPreparedModel(url: string, options: PrepareOptions) {
 
 /** The avatar's many meshes are merged once and cloned into each preview. */
 export function getMergedModel(url: string) {
+  url = resolveModelUrl(url);
   const scene = getModelScene(url);
   if (!scene) return null;
 

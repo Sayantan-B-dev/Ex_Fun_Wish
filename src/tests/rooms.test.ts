@@ -9,7 +9,13 @@ import {
   getNextRoom,
   type RoomId,
 } from "../content/rooms";
-import { MODELS, MODEL_URLS } from "../content/models";
+import {
+  LOW_MODEL_URLS,
+  LOW_MODEL_VARIANTS,
+  MODELS,
+  MODEL_URLS,
+  getModelUrlForTier,
+} from "../content/models";
 import { getMusicTracks } from "../content/music";
 import { PROFILE } from "../content/profile";
 
@@ -137,6 +143,92 @@ describe("room navigation", () => {
     expect(new Set(MODEL_URLS).size).toBe(MODEL_URLS.length);
     for (const url of MODEL_URLS) {
       expect(existsSync(resolve(publicDir, url.slice(1)))).toBe(true);
+    }
+  });
+
+  it("keeps the preload index complete, scoped and truthful", () => {
+    const publicDir = resolve(process.cwd(), "public");
+    const index = JSON.parse(
+      readFileSync(resolve(publicDir, "fetch_file_index.json"), "utf8"),
+    ) as {
+      totalFiles: number;
+      files: Array<{
+        index: number;
+        type: string;
+        scope: string;
+        tier: string;
+        url: string;
+        size: number;
+        sizeLabel: string;
+        niceName: string;
+      }>;
+    };
+
+    expect(index.totalFiles).toBe(index.files.length);
+
+    const urls = new Set<string>();
+    const scopes = new Set<string>(["core", ...ROOM_ORDER]);
+
+    index.files.forEach((file, position) => {
+      expect(file.index).toBe(position);
+      if (position > 0) {
+        expect(index.files[position - 1].size).toBeGreaterThanOrEqual(file.size);
+      }
+      expect(["both", "low", "high"]).toContain(file.tier);
+      expect(file.url.startsWith("/")).toBe(true);
+      expect(scopes.has(file.scope)).toBe(true);
+      expect(file.niceName.length).toBeGreaterThan(0);
+      expect(urls.has(file.url)).toBe(false);
+      urls.add(file.url);
+
+      const sizeLabel =
+        file.size >= 1e6
+          ? `${(file.size / 1e6).toFixed(2)} MB`
+          : file.size >= 1e3
+            ? `${Math.round(file.size / 1e3)} KB`
+            : `${file.size} B`;
+      expect(file.sizeLabel).toBe(sizeLabel);
+
+      // A stale size would make the intro's per-file dispatch lie.
+      const disk = resolve(publicDir, file.url.slice(1));
+      expect(existsSync(disk)).toBe(true);
+      expect(readFileSync(disk).byteLength).toBe(file.size);
+    });
+
+    const lowUrls = new Set(LOW_MODEL_URLS);
+    for (const url of lowUrls) expect(urls.has(url)).toBe(true);
+
+    for (const [key, lowUrl] of Object.entries(LOW_MODEL_VARIANTS)) {
+      const highUrl = MODELS[key as keyof typeof MODELS];
+      expect(index.files.find((file) => file.url === highUrl)?.tier).toBe("high");
+      expect(index.files.find((file) => file.url === lowUrl)?.tier).toBe("low");
+      expect(getModelUrlForTier(highUrl, true)).toBe(lowUrl);
+      expect(getModelUrlForTier(highUrl, false)).toBe(highUrl);
+    }
+
+    for (const file of index.files) {
+      if (file.tier === "low") expect(lowUrls.has(file.url)).toBe(true);
+    }
+
+    for (const url of MODEL_URLS) expect(urls.has(url)).toBe(true);
+    for (const id of ROOM_ORDER) {
+      const room = ROOMS[id];
+      expect(urls.has(room.wallTexture)).toBe(true);
+      for (const frame of room.frames) {
+        if (frame.image) expect(urls.has(frame.image)).toBe(true);
+      }
+    }
+  });
+
+  it("ships the Draco decoder for the reduced exports", () => {
+    const publicDir = resolve(process.cwd(), "public");
+
+    for (const file of [
+      "draco/draco_decoder.wasm",
+      "draco/draco_wasm_wrapper.js",
+      "draco/draco_decoder.js",
+    ]) {
+      expect(existsSync(resolve(publicDir, file))).toBe(true);
     }
   });
 
