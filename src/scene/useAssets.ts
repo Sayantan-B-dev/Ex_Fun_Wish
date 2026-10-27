@@ -11,15 +11,15 @@ import {
 /** One preload pass for the whole app, with progress shared through a store. */
 export function useAssets(
   enabled = true,
-  musicUrls: readonly string[] = [],
+  extraMusicUrls: readonly string[] = [],
 ) {
   const [state, setState] = useState<AssetState>(getAssetState);
 
   useEffect(() => subscribeAssets(setState), []);
 
   useEffect(() => {
-    if (enabled) void preloadAssets(musicUrls);
-  }, [enabled, musicUrls]);
+    if (enabled) void preloadAssets(extraMusicUrls);
+  }, [enabled, extraMusicUrls]);
 
   return state;
 }

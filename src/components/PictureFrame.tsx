@@ -21,8 +21,13 @@ import {
 } from "three";
 import { Model } from "./Model";
 import { WallText } from "./WallText";
-import { getImageTexture, getVideoUrl, isVideoUrl } from "@/scene/assets";
+import { getImageTexture, getVideoUrl } from "@/scene/assets";
 import { MODELS } from "@/content/models";
+
+const VIDEO_EXTENSIONS = /\.(mp4|webm|m4v|mov)$/i;
+function isVideoUrl(url: string) {
+  return VIDEO_EXTENSIONS.test(url.split("?")[0]);
+}
 
 type PictureFrameProps = {
   position: [number, number, number];

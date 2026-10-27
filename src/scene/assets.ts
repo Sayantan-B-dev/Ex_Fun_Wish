@@ -11,8 +11,6 @@ import {
   type Material,
   type Object3D,
 } from "three";
-import { MODEL_URLS } from "@/content/models";
-import { ROOMS, ROOM_ORDER } from "@/content/rooms";
 import {
   mergeModelByMaterial,
   prepareModel,
@@ -21,44 +19,35 @@ import {
 
 export type AssetState = {
   ready: boolean;
-  /** 0–100, based on bytes when the server reports lengths. */
+  /** 0–100, divided into one equal section per file in the index. */
   percent: number;
-  loadedBytes: number;
-  totalBytes: number;
   completed: number;
   count: number;
   current: string;
   failed: number;
 };
 
-const FRAME_URLS: readonly string[] = [
-  ...new Set(
-    ROOM_ORDER.flatMap((id) =>
-      ROOMS[id].frames.flatMap((frame) => (frame.image ? [frame.image] : [])),
-    ),
-  ),
-];
+export type FileIndexEntry = {
+  index: number;
+  type: "model" | "image" | "video" | "music";
+  url: string;
+  size: number;
+  niceName: string;
+};
 
-/**
- * A still frame is a texture; an animated one is a short clip that the loader
- * downloads like a track. Both keep their authored name in `rooms.ts`/`config`.
- */
-const VIDEO_EXTENSIONS = /\.(mp4|webm|m4v|mov)$/i;
+export type FileIndex = {
+  version: number;
+  totalFiles: number;
+  files: FileIndexEntry[];
+};
 
-export function isVideoUrl(url: string) {
-  return VIDEO_EXTENSIONS.test(url.split("?")[0]);
-}
-
-const VIDEO_URLS = FRAME_URLS.filter(isVideoUrl);
-
-const IMAGE_URLS: readonly string[] = [
-  ...new Set([
-    ...ROOM_ORDER.map((id) => ROOMS[id].wallTexture),
-    ...FRAME_URLS.filter((url) => !isVideoUrl(url)),
-  ]),
-];
-
-const ASSET_URLS = [...MODEL_URLS, ...IMAGE_URLS, ...VIDEO_URLS];
+export type AssetLoadStats = {
+  totalFiles: number;
+  completed: number;
+  failed: number;
+  currentFile: string;
+  percent: number;
+};
 
 /** 1024² source textures are capped here so huge skyboxes stay affordable. */
 export const MODEL_TEXTURE_SIZE = 1024;
@@ -74,19 +63,44 @@ const preparedCache = new Map<string, Object3D>();
 const mergedCache = new Map<string, Object3D>();
 const optimisedTextures = new WeakMap<Texture, Texture>();
 
+let fileIndex: FileIndex | null = null;
+let preloadFileList: FileIndexEntry[] = [];
+
 let assetState: AssetState = {
   ready: false,
   percent: 0,
-  loadedBytes: 0,
-  totalBytes: 0,
   completed: 0,
-  count: ASSET_URLS.length,
+  count: 0,
   current: "",
   failed: 0,
 };
 
 const listeners = new Set<(state: AssetState) => void>();
 let preloadPromise: Promise<void> | null = null;
+
+/**
+ * Resolve the public folder root at runtime so the JSON index can be fetched
+ * from the same origin as the other assets without a hard-coded base path.
+ */
+function publicUrl(path: string): string {
+  if (typeof window === "undefined") return path;
+  const base = window.location.origin;
+  return `${base}${path}`;
+}
+
+async function loadFileIndex(): Promise<FileIndexEntry[]> {
+  const response = await fetch(publicUrl("/fetch_file_index.json"));
+  if (!response.ok) throw new Error(`HTTP ${response.status} loading file index`);
+  const index: FileIndex = await response.json();
+  fileIndex = index;
+  preloadFileList = index.files;
+  return index.files;
+}
+
+/** Smallest-file-first dispatch so the progress bar fills from the quick wins. */
+function dispatchOrder(files: FileIndexEntry[]): FileIndexEntry[] {
+  return [...files].sort((a, b) => a.size - b.size);
+}
 
 export function getAssetState() {
   return assetState;
@@ -103,11 +117,6 @@ export function subscribeAssets(listener: (state: AssetState) => void) {
 function publish(patch: Partial<AssetState>) {
   assetState = { ...assetState, ...patch };
   for (const listener of listeners) listener(assetState);
-}
-
-function baseName(url: string) {
-  const clean = url.split("?")[0];
-  return clean.slice(clean.lastIndexOf("/") + 1);
 }
 
 /** Keep the decode peak low: all-at-once GLB loads hold several textures at once. */
@@ -128,31 +137,9 @@ async function runLimited(tasks: (() => Promise<void>)[], limit: number) {
   await Promise.all(workers);
 }
 
-/** HEAD is cheap and gives the progress bar a stable denominator. */
-async function measure(urls: readonly string[]) {
-  const sizes = await Promise.all(
-    urls.map(async (url) => {
-      try {
-        const response = await fetch(url, { method: "HEAD" });
-        const length = Number(response.headers.get("content-length"));
-        return Number.isFinite(length) && length > 0 ? length : 0;
-      } catch {
-        return 0;
-      }
-    }),
-  );
-
-  return sizes;
-}
-
 export function preloadAssets(
-  musicUrls: readonly string[] = [],
+  extraMusicUrls: readonly string[] = [],
 ): Promise<void> {
-  for (const url of musicUrls) {
-    if (!ASSET_URLS.includes(url)) ASSET_URLS.push(url);
-  }
-  publish({ count: ASSET_URLS.length });
-
   if (preloadPromise) return preloadPromise;
 
   if (assetState.ready) {
@@ -160,7 +147,7 @@ export function preloadAssets(
     return preloadPromise;
   }
 
-  preloadPromise = runPreload(musicUrls).catch((error) => {
+  preloadPromise = runPreload(extraMusicUrls).catch((error) => {
     console.error("Asset preload failed", error);
     publish({ ready: true, percent: 100 });
   });
@@ -168,118 +155,136 @@ export function preloadAssets(
   return preloadPromise;
 }
 
-async function runPreload(musicUrls: readonly string[]) {
-  const sizes = await measure(ASSET_URLS);
-  const totalBytes = sizes.reduce((total, size) => total + size, 0);
-  const loadedByUrl = new Map<string, number>();
+async function runPreload(extraMusicUrls: readonly string[]) {
+  const files = await loadFileIndex();
+  const totalFiles = files.length;
+
+  // Merge any extra music URLs (the opening track comes from the index already;
+  // later tracks are warmed outside the intro via preloadMusic, so this branch
+  // is really here for forwards-compatibility rather than the current call site).
+  const loadingList = extraMusicUrls.length > 0
+    ? [...files, ...extraMusicUrls.map((url, i) => ({
+        index: files.length + i,
+        type: "music" as const,
+        url,
+        size: 0,
+        niceName: url.split("/").pop() ?? "music",
+      }))]
+    : files;
+
+  const dispatch = dispatchOrder(loadingList);
+  const sectionSize = 100 / dispatch.length;
+
+  // Concurrency scales down for huge files so one 19 MB skybox does not starve
+  // the dozens of tiny frames and wall textures that can render the room usable.
   const cores = navigator.hardwareConcurrency ?? 4;
-  const limit = cores >= 8 ? 4 : 3;
+  const heavyCount = dispatch.filter((f) => f.size > 5_000_000).length;
+  const lightCount = dispatch.length - heavyCount;
+  const limit = Math.max(
+    2,
+    Math.min(cores, lightCount > heavyCount * 2 ? 6 : 4),
+  );
+
+  const completedSet = new Set<number>();
   let completed = 0;
   let failed = 0;
   let lastPublish = 0;
-  let lastPercent = 0;
 
-  const report = (url: string, loaded: number, done = false) => {
-    const known = sizes[ASSET_URLS.indexOf(url)];
-    loadedByUrl.set(url, done && known ? known : loaded);
-
-    if (done) completed += 1;
+  const reportDone = (entry: FileIndexEntry) => {
+    completed += 1;
+    completedSet.add(entry.index);
 
     const now = performance.now();
-    const final = completed === ASSET_URLS.length;
-    if (!final && now - lastPublish < 90) return;
+    const shouldThrottle = now - lastPublish < 80;
     lastPublish = now;
 
-    const loadedBytes = [...loadedByUrl.values()].reduce(
-      (total, value) => total + value,
-      0,
-    );
-    const bytePercent =
-      totalBytes > 0
-        ? (loadedBytes / totalBytes) * 100
-        : (completed / ASSET_URLS.length) * 100;
-    lastPercent = Math.max(lastPercent, Math.min(final ? 100 : 99, bytePercent));
+    const percent = Math.min(100, Math.round((completed / dispatch.length) * 100));
 
-    publish({
-      percent: final ? 100 : lastPercent,
-      loadedBytes,
-      totalBytes,
-      completed,
-      count: ASSET_URLS.length,
-      current: baseName(url),
-      failed,
-    });
+    if (!shouldThrottle || completed === dispatch.length) {
+      publish({
+        percent,
+        completed,
+        count: dispatch.length,
+        current: entry.niceName,
+        failed,
+      });
+    }
   };
 
-  const loadModel = async (url: string) => {
+  const loadModel = async (entry: FileIndexEntry) => {
     try {
-      const gltf: GLTF = await new GLTFLoader().loadAsync(url, (event) => {
-        report(url, event.loaded);
+      const gltf: GLTF = await new GLTFLoader().loadAsync(entry.url, (event) => {
+        // Per-file progress tick during GLB download (optional; the section
+        // mark happens on completion so the bar reads as clean blocks).
       });
 
       try {
         optimiseScene(gltf.scene);
       } catch (error) {
-        // A texture that refuses to re-encode must not cost the whole model.
-        console.warn(`Could not optimise ${url}`, error);
+        console.warn(`Could not optimise ${entry.url}`, error);
       }
-      modelCache.set(url, gltf.scene);
-      animationCache.set(url, gltf.animations ?? []);
+      modelCache.set(entry.url, gltf.scene);
+      animationCache.set(entry.url, gltf.animations ?? []);
     } catch (error) {
       failed += 1;
-      console.warn(`Could not load ${url}`, error);
+      console.warn(`Could not load ${entry.url}`, error);
     } finally {
-      report(url, sizes[ASSET_URLS.indexOf(url)] || 0, true);
+      reportDone(entry);
     }
   };
 
-  const loadImage = async (url: string) => {
+  const loadImage = async (entry: FileIndexEntry) => {
     try {
-      const texture = await new TextureLoader().loadAsync(url, (event) => {
-        report(url, event.loaded);
+      const texture = await new TextureLoader().loadAsync(entry.url, () => {
+        // Per-file progress tick during image download.
       });
 
       texture.colorSpace = SRGBColorSpace;
       texture.anisotropy = 1;
       const optimised = optimiseTexture(texture, IMAGE_TEXTURE_SIZE);
       if (optimised !== texture) disposeTexture(texture);
-      imageCache.set(url, optimised);
+      imageCache.set(entry.url, optimised);
     } catch (error) {
       failed += 1;
-      console.warn(`Could not load ${url}`, error);
+      console.warn(`Could not load ${entry.url}`, error);
     } finally {
-      report(url, sizes[ASSET_URLS.indexOf(url)] || 0, true);
+      reportDone(entry);
     }
   };
 
-  const loadMedia = async (url: string) => {
+  const loadMedia = async (entry: FileIndexEntry) => {
     try {
-      await cacheMediaFile(url, (loaded) => report(url, loaded));
+      await cacheMediaFile(entry.url);
     } catch (error) {
       failed += 1;
-      console.warn(`Could not load ${url}`, error);
+      console.warn(`Could not load ${entry.url}`, error);
     } finally {
-      report(url, sizes[ASSET_URLS.indexOf(url)] || 0, true);
+      reportDone(entry);
     }
   };
 
-  await runLimited(
-    [
-      ...MODEL_URLS.map((url) => () => loadModel(url)),
-      ...IMAGE_URLS.map((url) => () => loadImage(url)),
-      ...VIDEO_URLS.map((url) => () => loadMedia(url)),
-      ...musicUrls.map((url) => () => loadMedia(url)),
-    ],
-    limit,
-  );
+  const classify = (entry: FileIndexEntry): "model" | "image" | "media" => {
+    if (entry.type === "model") return "model";
+    if (entry.type === "image") return "image";
+    return "media";
+  };
+
+  const tasks: (() => Promise<void>)[] = dispatch.map((entry) => {
+    const kind = classify(entry);
+    if (kind === "model") return () => loadModel(entry);
+    if (kind === "image") return () => loadImage(entry);
+    return () => loadMedia(entry);
+  });
+
+  await runLimited(tasks, limit);
 
   publish({
     ready: true,
     percent: 100,
-    completed: ASSET_URLS.length,
-    count: ASSET_URLS.length,
-    failed,
+    completed: dispatch.length,
+    count: dispatch.length,
     current: "",
+    failed,
   });
 }
 

@@ -16,7 +16,10 @@ type IntroOverlayProps = {
 /**
  * The HTML half of the intro: plain markup and CSS shown while every room's
  * models and photos are downloaded. It is the only mandatory wait, so the bar
- * reports real bytes and the current file rather than an indeterminate spinner.
+ * reports real progress and the current file rather than an indeterminate spinner.
+ *
+ * The bar is split into one segment per file in the preload index, so each
+ * completed file lights up its own section instead of a single smooth fill.
  */
 export function IntroOverlay({
   eyebrow,
@@ -28,6 +31,8 @@ export function IntroOverlay({
   current,
 }: IntroOverlayProps) {
   const rounded = Math.min(100, Math.max(0, Math.round(progress)));
+  const filledSegments = Math.min(total, completed);
+  const segmentCount = total;
 
   return (
     <div
@@ -48,14 +53,24 @@ export function IntroOverlay({
         role="progressbar"
         aria-label={CONTENT.ui.intro.ariaLabel}
         aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={rounded}
+        aria-valuemax={segmentCount}
+        aria-valuenow={completed}
       >
-        <div className="h-1.5 overflow-hidden rounded-full bg-[#f6ebdd]/15">
-          <div
-            className="h-full rounded-full bg-[#c99b52] transition-[width] duration-200 ease-out"
-            style={{ width: `${rounded}%` }}
-          />
+        <div className="flex gap-[3px]">
+          {Array.from({ length: segmentCount }, (_, i) => (
+            <div
+              key={i}
+              className={`h-1.5 rounded-sm transition-colors duration-150 ease-out ${
+                i < filledSegments
+                  ? "bg-[#c99b52]"
+                  : "bg-[#f6ebdd]/15"
+              }`}
+              style={{
+                flex: 1,
+                transitionDelay: i < filledSegments ? `${i * 8}ms` : "0ms",
+              }}
+            />
+          ))}
         </div>
 
         <div className="mt-2 flex items-center justify-between gap-4 text-[0.7rem] uppercase tracking-[0.18em] text-[#f6ebdd]/50">
