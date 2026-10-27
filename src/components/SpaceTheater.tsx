@@ -8,7 +8,9 @@ import {
   LinearFilter,
   MathUtils,
   Raycaster,
+  RepeatWrapping,
   SRGBColorSpace,
+  TextureLoader,
   Vector3,
   VideoTexture,
   type Mesh,
@@ -17,17 +19,21 @@ import {
   type Texture,
 } from "three";
 import { CONTENT } from "@/content/config";
-import { BACK_WALL_INNER_Z } from "./RoomShell";
 import { WallText } from "./WallText";
 
 const VIDEO_URL = "/vid/oiiaoiia.mp4";
 /** A tenth below the authored level, so the show sits under the root music. */
 const VIDEO_VOLUME = 0.9;
+/** The downscaled room-3 plaster dresses the pillar and its base. */
+const PILLAR_TEXTURE_URL = "/wall-textures/room3.jpg";
 
-/** The alarm panel hangs on the back wall, clear of the door frame. */
-const PANEL: [number, number, number] = [4.35, 1.35, BACK_WALL_INNER_Z + 0.05];
-/** Aiming has to land on the button, from a step or two away. */
-const PRESS_RANGE = 3.2;
+/** The alarm panel sits on a stand at the dead center of the room. */
+const PANEL: [number, number, number] = [0, 1.1, 0];
+/** Reachable from anywhere in the room now that the panel is central. */
+const PRESS_RANGE = 6.5;
+/** Rest height of the button puck; a press sinks it into the base. */
+const BUTTON_Y = 1.12;
+const PRESS_DEPTH = 0.045;
 // A drag (look on touch, mouse look on desktop) must not press the button.
 const TAP_TOLERANCE = 6;
 
@@ -75,7 +81,14 @@ export function SpaceTheater({ onPlayingChange }: SpaceTheaterProps) {
   const showingRef = useRef(false);
   const reduceMotion = useRef(false);
   const hitRef = useRef<Mesh>(null);
-  const domeRef = useRef<MeshStandardMaterial>(null);
+  const pillarMatRef = useRef<MeshStandardMaterial>(null);
+  const baseMatRef = useRef<MeshStandardMaterial>(null);
+  const buttonMatRef = useRef<MeshStandardMaterial>(null);
+  const buttonMeshRef = useRef<Mesh>(null);
+  /** 0–1 press displacement, spring-driven in useFrame (no state per frame). */
+  const pressRef = useRef(0);
+  const pressVelRef = useRef(0);
+  const pressHoldRef = useRef(0);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const textureRef = useRef<VideoTexture | null>(null);
   const lightRef = useRef<PointLight>(null);
@@ -92,6 +105,19 @@ export function SpaceTheater({ onPlayingChange }: SpaceTheaterProps) {
   const target = useMemo(() => new Color(), []);
   const center = useMemo(() => new Vector3(...PANEL), []);
   const change = useRef(onPlayingChange);
+
+  // One shared plaster map for the pillar and its base, loaded on demand so it
+  // stays out of the intro total. The repeat keeps one tile readable up close.
+  const pillarMap = useMemo(() => {
+    const texture = new TextureLoader().load(PILLAR_TEXTURE_URL);
+    texture.colorSpace = SRGBColorSpace;
+    texture.wrapS = RepeatWrapping;
+    texture.wrapT = RepeatWrapping;
+    texture.repeat.set(2, 2);
+    return texture;
+  }, []);
+
+  useEffect(() => () => pillarMap.dispose(), [pillarMap]);
 
   useEffect(() => {
     change.current = onPlayingChange;
@@ -182,6 +208,10 @@ export function SpaceTheater({ onPlayingChange }: SpaceTheaterProps) {
   }, []);
 
   const toggle = useCallback(() => {
+    // Kick the press animation: hold down briefly, then let useFrame spring it
+    // back with a small overshoot.
+    pressHoldRef.current = 0.08;
+    pressVelRef.current = 0;
     if (playingRef.current) stop();
     else start();
   }, [start, stop]);
@@ -229,18 +259,43 @@ export function SpaceTheater({ onPlayingChange }: SpaceTheaterProps) {
       }
     }
 
-    const dome = domeRef.current;
-    if (dome) {
+    // The pillar and its base share one slow gold breath.
+    const glow = reduceMotion.current
+      ? 0.4
+      : 0.3 + 0.16 * (0.5 + 0.5 * Math.sin(time * 1.4));
+    if (pillarMatRef.current) pillarMatRef.current.emissiveIntensity = glow;
+    if (baseMatRef.current) baseMatRef.current.emissiveIntensity = glow;
+
+    // The press: hold at full depth, then a stiff spring back to rest with a
+    // touch of overshoot, so the puck feels like a real mechanical button.
+    pressHoldRef.current = Math.max(0, pressHoldRef.current - step);
+    const pressTarget = pressHoldRef.current > 0 ? 1 : 0;
+    pressVelRef.current +=
+      ((pressTarget - pressRef.current) * 520 - pressVelRef.current * 20) *
+      step;
+    pressRef.current += pressVelRef.current * step;
+
+    const buttonMesh = buttonMeshRef.current;
+    if (buttonMesh) {
+      buttonMesh.position.y = BUTTON_Y - PRESS_DEPTH * pressRef.current;
+    }
+
+    // The button faces up and pulses; waiting blinks faster until the picture.
+    // A press flashes it brighter for the length of the animation.
+    const button = buttonMatRef.current;
+    if (button) {
+      let resting: number;
       if (playingRef.current) {
-        // The steady glow becomes a faster blink until the picture arrives.
-        dome.emissiveIntensity = showingRef.current
-          ? 0.9
-          : 0.5 + 0.42 * Math.sin(time * 9);
+        resting = showingRef.current
+          ? 1.1
+          : 0.7 + 0.5 * Math.sin(time * 9);
       } else {
-        dome.emissiveIntensity = reduceMotion.current
-          ? 0.5
-          : 0.26 + 0.5 * (0.5 + 0.5 * Math.sin(time * 4.4));
+        resting = reduceMotion.current
+          ? 0.8
+          : 0.6 + 0.4 * (0.5 + 0.5 * Math.sin(time * 4.4));
       }
+      button.emissiveIntensity =
+        resting + Math.max(0, pressRef.current) * 0.9;
     }
 
     const light = lightRef.current;
@@ -349,38 +404,70 @@ export function SpaceTheater({ onPlayingChange }: SpaceTheaterProps) {
         decay={1.4}
       />
 
-      <group position={PANEL}>
-        <mesh position={[0, 0, 0.03]}>
-          <boxGeometry args={[0.42, 0.54, 0.1]} />
-          <meshStandardMaterial color="#241a1c" roughness={0.5} metalness={0.32} />
-        </mesh>
-
-        <mesh position={[0, 0.08, 0.09]} rotation={[Math.PI / 2, 0, 0]}>
-          <cylinderGeometry args={[0.12, 0.13, 0.08, 24]} />
-          <meshStandardMaterial
-            ref={domeRef}
-            color="#d8332a"
-            emissive="#ff2f1f"
-            emissiveIntensity={0.26}
-            roughness={0.34}
-            metalness={0.12}
-          />
-        </mesh>
-
-        <WallText
-          text={CONTENT.ui.cinema.label}
-          position={[0, -0.16, 0.085]}
-          size={[0.34, 0.13]}
-          fontSize={64}
-          fontWeight={700}
-          color="#f6ebdd"
-          opacity={0.92}
+      {/* Dark, softly glowing plaster pillar at the centre of the room. */}
+      <mesh position={[0, 0.5, 0]}>
+        <cylinderGeometry args={[0.24, 0.27, 1.0, 32]} />
+        <meshStandardMaterial
+          ref={pillarMatRef}
+          map={pillarMap}
+          color="#3a3444"
+          emissive="#c99b52"
+          emissiveMap={pillarMap}
+          emissiveIntensity={0.4}
+          roughness={0.72}
+          metalness={0.15}
         />
+      </mesh>
 
-        {/* One hit target for the whole panel, so aiming stays forgiving. */}
+      {/* Wider base plate on top, dressed in the same plaster. */}
+      <mesh position={[0, 1.04, 0]}>
+        <cylinderGeometry args={[0.36, 0.3, 0.09, 32]} />
+        <meshStandardMaterial
+          ref={baseMatRef}
+          map={pillarMap}
+          color="#3a3444"
+          emissive="#c99b52"
+          emissiveMap={pillarMap}
+          emissiveIntensity={0.4}
+          roughness={0.65}
+          metalness={0.2}
+        />
+      </mesh>
+
+      {/* The red button sits on the base with its face up toward the ceiling. */}
+      <mesh ref={buttonMeshRef} position={[0, BUTTON_Y, 0]}>
+        <cylinderGeometry args={[0.13, 0.15, 0.07, 32]} />
+        <meshStandardMaterial
+          ref={buttonMatRef}
+          color="#d8332a"
+          emissive="#ff2f1f"
+          emissiveIntensity={0.7}
+          roughness={0.32}
+          metalness={0.12}
+        />
+      </mesh>
+
+      {/* Small plaque on the pillar face so the label hugs the curve. */}
+      <mesh position={[0, 0.55, 0.245]}>
+        <boxGeometry args={[0.3, 0.13, 0.02]} />
+        <meshStandardMaterial color="#1a1518" roughness={0.5} metalness={0.3} />
+      </mesh>
+
+      <WallText
+        text={CONTENT.ui.cinema.label}
+        position={[0, 0.55, 0.257]}
+        size={[0.26, 0.1]}
+        fontSize={64}
+        fontWeight={700}
+        color="#f6ebdd"
+        opacity={0.92}
+      />
+
+      <group position={PANEL}>
+        {/* One hit target for the whole pillar, so aiming stays forgiving. */}
         <mesh
           ref={hitRef}
-          position={[0, 0.02, 0.12]}
+          position={[0, -0.4, 0]}
           onClick={(event) => {
             event.stopPropagation();
             if (event.delta > TAP_TOLERANCE) return;
@@ -388,13 +475,13 @@ export function SpaceTheater({ onPlayingChange }: SpaceTheaterProps) {
             toggle();
           }}
         >
-          <boxGeometry args={[0.52, 0.66, 0.22]} />
+          <boxGeometry args={[0.7, 1.5, 0.7]} />
           <meshBasicMaterial transparent opacity={0} depthWrite={false} />
         </mesh>
 
         {aimed ? (
           <Html
-            position={[0, 0.46, 0]}
+            position={[0, 0.34, 0]}
             center
             zIndexRange={[10, 0]}
             style={{ pointerEvents: "none" }}
