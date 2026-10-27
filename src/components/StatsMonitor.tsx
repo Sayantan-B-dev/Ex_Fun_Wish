@@ -106,8 +106,8 @@ export function StatsMonitor() {
   const copy = CONTENT.ui.stats;
 
   return (
-    <div className="w-56 rounded-md border border-[#f6ebdd]/15 bg-[#0b0b12]/70 px-3 py-2 text-[0.62rem] leading-4 text-[#f6ebdd]/70 backdrop-blur-sm">
-      <p className="text-[0.58rem] font-semibold uppercase tracking-[0.24em] text-[#c99b52]">
+    <div className="w-25 rounded-md border border-[#f6ebdd]/15 bg-[#0b0b12]/70 px-3 py-2 text-[0.62rem] leading-4 text-[#f6ebdd]/70 backdrop-blur-sm">
+      <p className="text-[0.45rem] font-semibold uppercase tracking-[0.24em] text-[#c99b52]">
         {copy.title}
       </p>
 
@@ -163,9 +163,9 @@ function Row({
 }) {
   return (
     <>
-      <dt className="uppercase tracking-[0.08em] text-[#f6ebdd]/45">{label}</dt>
+      <dt className="uppercase text-[0.45rem] tracking-[0.08em] text-[#ffffff]/60">{label}</dt>
       <dd
-        className={`text-right tabular-nums ${alert ? "text-[#e6a08c]" : "text-[#f6ebdd]/85"}`}
+        className={`text-right text-[0.45rem]  tabular-nums ${alert ? "text-[#e6a08c]" : "text-[#f6ebdd]/85"}`}
       >
         {value}
       </dd>

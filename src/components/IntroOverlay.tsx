@@ -36,11 +36,9 @@ export function IntroOverlay({
         visible ? "opacity-100" : "opacity-0"
       }`}
     >
-      <span className="h-px w-10 shrink-0 bg-[#c99b52]/70 sm:w-14" />
       <p className="text-[0.625rem] font-semibold uppercase tracking-[0.28em] text-[#c99b52] sm:text-[0.7rem] sm:tracking-[0.34em]">
-        {eyebrow}
+        Please Wait a Moment.
       </p>
-      <p className="max-w-full break-words font-display text-2xl leading-tight text-[#f6ebdd] sm:text-3xl">{title}</p>
       <p className="max-w-md text-balance font-script text-sm leading-relaxed text-[#f6ebdd]/50 sm:text-base">
         {CONTENT.ui.intro.title}
       </p>
