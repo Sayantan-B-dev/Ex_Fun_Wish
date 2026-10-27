@@ -19,6 +19,7 @@ type WallTextProps = {
 
 const TEXTURE_WIDTH = 1024;
 const HORIZONTAL_PADDING = 24;
+const MIN_FONT_SIZE = 18;
 
 function wrapLines(
   context: CanvasRenderingContext2D,
@@ -79,7 +80,6 @@ export function WallText({
       context.fillStyle = color;
       context.textAlign = align;
       context.textBaseline = "middle";
-      context.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
 
       // No halo: a tight dark shadow keeps the letters crisp and readable
       // without the blurred glow that made the wall copy look out of focus.
@@ -87,12 +87,24 @@ export function WallText({
       context.shadowBlur = 6;
       context.shadowOffsetY = 2;
 
-      const lines = wrapLines(
-        context,
-        text,
-        canvas.width - HORIZONTAL_PADDING * 2,
-      );
-      const lineHeight = fontSize * 1.18;
+      // Canvas text has no automatic fit, so a long caption used to run past
+      // the plane and clip. Step the size down until every wrapped line lands
+      // inside the sheet.
+      const maxWidth = canvas.width - HORIZONTAL_PADDING * 2;
+      const maxHeight = canvas.height - HORIZONTAL_PADDING / 2;
+      let fittedSize = fontSize;
+      let lines: string[] = [];
+      let lineHeight = fittedSize * 1.18;
+
+      for (; fittedSize >= MIN_FONT_SIZE; fittedSize -= 2) {
+        context.font = `${fontWeight} ${fittedSize}px ${fontFamily}`;
+        lines = wrapLines(context, text, maxWidth);
+        lineHeight = fittedSize * 1.18;
+        if (lines.length * lineHeight <= maxHeight) break;
+      }
+
+      context.font = `${fontWeight} ${fittedSize}px ${fontFamily}`;
+
       const startY = canvas.height / 2 - ((lines.length - 1) * lineHeight) / 2;
       const textX =
         align === "left" ? HORIZONTAL_PADDING : canvas.width / 2;

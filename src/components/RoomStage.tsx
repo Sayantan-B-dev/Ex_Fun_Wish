@@ -12,7 +12,7 @@ import {
 import { WallText } from "./WallText";
 
 const TEXT_PADDING_LEFT = 0.55;
-const TEXT_WIDTH = 5.8;
+const TEXT_WIDTH = 5.4;
 const TEXT_X = -ROOM_DIMENSIONS.width / 2 + TEXT_PADDING_LEFT + TEXT_WIDTH / 2;
 
 export type RoomViewProps = {
@@ -50,11 +50,13 @@ export function RoomStage({
       window={room.window}
       space={room.space}
     >
+      {/* The wall copy stays in a compact band above the gallery: the title and
+          intro now sit clear of the enlarged photo frames and the crown. */}
       <WallText
         text={room.title}
-        position={[TEXT_X, 3.72, BACK_WALL_INNER_Z + 0.02]}
-        size={[TEXT_WIDTH, 0.9]}
-        fontSize={100}
+        position={[TEXT_X, 3.9, BACK_WALL_INNER_Z + 0.02]}
+        size={[TEXT_WIDTH, 0.56]}
+        fontSize={68}
         fontWeight={700}
         color={room.palette.text}
         align="left"
@@ -71,9 +73,9 @@ export function RoomStage({
 
       <WallText
         text={room.intro}
-        position={[TEXT_X, 2.85, BACK_WALL_INNER_Z + 0.02]}
-        size={[TEXT_WIDTH, 0.68]}
-        fontSize={46}
+        position={[TEXT_X, 3.22, BACK_WALL_INNER_Z + 0.02]}
+        size={[TEXT_WIDTH, 0.48]}
+        fontSize={32}
         fontWeight={700}
         color={room.palette.text}
         opacity={0.95}
