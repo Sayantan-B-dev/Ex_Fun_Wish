@@ -53,7 +53,7 @@ export function WishesRoom({
           position={FRAME_POSITIONS[index]}
           tone={frame.tone}
           trim={room.palette.trim}
-          size={[1.2, 1.4]}
+          size={[1.3, 1.5]}
           image={frame.image}
           caption={frame.caption}
         />

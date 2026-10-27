@@ -8,7 +8,7 @@ import { Model } from "@/components/Model";
 import { BACK_WALL_INNER_Z } from "@/components/RoomShell";
 import { StickyNote } from "@/components/StickyNote";
 import { MODELS } from "@/content/models";
-import { GREATNESS_TABLE } from "@/content/layout";
+import { GREATNESS_CHAIR, GREATNESS_TABLE } from "@/content/layout";
 
 const FRAME_POSITIONS: [number, number, number][] = [
   [-3.6, 1.62, BACK_WALL_INNER_Z + 0.07],
@@ -21,6 +21,7 @@ const NOTE_Z = GREATNESS_TABLE.z + 0.42;
 
 const BOOKCASE = MODELS.bookcase;
 const CLASSIC_TABLE = MODELS.classicTable;
+const CHAIR = MODELS.chair;
 const BOOKS = MODELS.books;
 
 export function GreatnessRoom({
@@ -44,6 +45,7 @@ export function GreatnessRoom({
           position={FRAME_POSITIONS[index]}
           tone={frame.tone}
           trim={room.palette.trim}
+          size={[1.3, 1.5]}
           image={frame.image}
           caption={frame.caption}
         />
@@ -60,13 +62,23 @@ export function GreatnessRoom({
         merge
       />
 
-      {/* The reading table sits under the gallery wall, its books squared up
-          on the top so nothing floats. */}
+      {/* The reading table sits against the left wall, opposite the bookcase,
+          with the chair pulled up to its room-facing side. */}
       <Model
         url={CLASSIC_TABLE}
         fit="height"
         size={GREATNESS_TABLE.height}
         position={[GREATNESS_TABLE.x, 0, GREATNESS_TABLE.z]}
+      />
+
+      <Model
+        url={CHAIR}
+        fit="height"
+        size={GREATNESS_CHAIR.height}
+        position={[GREATNESS_CHAIR.x, 0, GREATNESS_CHAIR.z]}
+        rotation={[0, -Math.PI / 2, 0]}
+        merge
+        shadows={false}
       />
 
       <Model

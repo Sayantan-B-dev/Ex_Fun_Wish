@@ -21,6 +21,7 @@ import {
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { RoomPalette, WindowSpec } from "@/content/rooms";
 import { MODELS, type SpaceId } from "@/content/models";
+import { SOFA } from "@/content/layout";
 import {
   getImageTexture,
   getModelScene,
@@ -141,6 +142,8 @@ function Starfield({ space }: { space: SpaceId }) {
       shadows: false,
     });
 
+    if (!model) return null;
+
     model.position.y -= SPACE_SIZE / 2;
     if (space === "space1") clearPointsInsideRoom(model);
     return model;
@@ -152,6 +155,8 @@ function Starfield({ space }: { space: SpaceId }) {
 
     group.rotation.y += Math.min(delta, 0.05) * STARFIELD_SPIN_SPEED;
   });
+
+  if (!backdrop) return null;
 
   return (
     <group ref={groupRef}>
@@ -177,11 +182,14 @@ function TiledFloor({ fallback }: { fallback: string }) {
     let map: Texture | null = null;
 
     try {
-      getModelScene(MODELS.floor).traverse((node) => {
+      const scene = getModelScene(MODELS.floor);
+      if (!scene) throw new Error("no floor scene");
+      scene.traverse((node) => {
         const mesh = node as Mesh;
         if (map || !mesh.isMesh) return;
 
-        const source = (mesh.material as MeshStandardMaterial).map;
+        const mat = mesh.material as MeshStandardMaterial;
+        const source = mat.map;
         if (!source) return;
 
         map = source.clone();
@@ -196,7 +204,7 @@ function TiledFloor({ fallback }: { fallback: string }) {
     }
 
     return new MeshStandardMaterial({
-      map,
+      map: map ?? null,
       color: map ? "#ffffff" : fallback,
       roughness: 0.82,
       metalness: 0,
@@ -205,7 +213,7 @@ function TiledFloor({ fallback }: { fallback: string }) {
 
   useEffect(
     () => () => {
-      material.map?.dispose();
+      if (material.map) material.map.dispose();
       material.dispose();
     },
     [material],
@@ -223,6 +231,7 @@ function usePlasterTexture(url: string) {
   return useMemo(() => {
     try {
       const texture = getImageTexture(url);
+      if (!texture) return null;
       texture.wrapS = RepeatWrapping;
       texture.wrapT = RepeatWrapping;
       texture.repeat.set(1, 1);
@@ -426,7 +435,7 @@ export function RoomShell({
     () =>
       new MeshStandardMaterial({
         color: palette.wall,
-        map: wallMap,
+        map: wallMap ?? undefined,
         roughness: 0.94,
         metalness: 0,
       }),
@@ -487,12 +496,23 @@ export function RoomShell({
         shadows={false}
       />
 
+      {/* The same sofa in every room, facing the glass wall and the space. */}
+      <Model
+        url={MODELS.sofa}
+        fit="height"
+        size={SOFA.height}
+        position={[SOFA.x, 0, SOFA.z]}
+        rotation={[0, Math.PI / 2, 0]}
+        merge
+        shadows={false}
+      />
+
       {/* Side walls, rebuilt as panels around real window holes. */}
       {[-1, 1].map((side) => (
-        <group key={side}>
+        <group key={`wall-${side}`}>
           {panels.map((panel, index) => (
             <PlasterMesh
-              key={index}
+              key={`panel-${side}-${index}`}
               position={[side * HALF_WIDTH, panel.y, panel.z]}
               width={panel.width}
               height={panel.height}
@@ -547,7 +567,7 @@ export function RoomShell({
 
       {[-1, 1].map((side) => (
         <mesh
-          key={side}
+          key={`glass-trim-${side}`}
           position={[side * 4.65, ROOM_DIMENSIONS.height / 2, HALF_DEPTH]}
           material={trimMaterial}
         >
@@ -568,7 +588,7 @@ export function RoomShell({
           a balcony rail you could rest on. Repeating it keeps its proportions. */}
       {RAILING_REPEATS.map((x) => (
         <Model
-          key={x}
+          key={`railing-${x}`}
           url={MODELS.railing}
           fit="width"
           size={2.45}
