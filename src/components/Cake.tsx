@@ -14,13 +14,14 @@ import { CakeBurst } from "./CakeBurst";
 import { SparkleBurst } from "./SparkleBurst";
 import { getPreparedModel } from "@/scene/assets";
 import { MODELS } from "@/content/models";
+import { BIRTHDAY_CAKE } from "@/content/layout";
 
 /** The cake model and the cake table it stands on, shared with the birthday room. */
 export const CAKE_MODEL = MODELS.cake;
 export const CAKE_TABLE_MODEL = MODELS.cakeTable;
-export const CAKE_X = -3.55;
-export const CAKE_Z = -2.9;
-export const CAKE_TABLE_HEIGHT = 0.87;
+export const CAKE_X = BIRTHDAY_CAKE.x;
+export const CAKE_Z = BIRTHDAY_CAKE.z;
+export const CAKE_TABLE_HEIGHT = BIRTHDAY_CAKE.height;
 const CAKE_WIDTH = 0.72;
 
 /** One click picks up and eats the whole cake; the bare table summons another. */
@@ -313,7 +314,7 @@ export function Cake({ cake }: CakeProps) {
 
       {summonBurst > 0 ? (
         <SparkleBurst
-          key={summonBurst}
+          key={`summon-${summonBurst}`}
           position={[0, 0.78, 0]}
           color="#ffe4a0"
           count={72}
@@ -326,17 +327,17 @@ export function Cake({ cake }: CakeProps) {
       ) : null}
 
       {celebrations > 0 ? (
-        <CakeBurst key={celebrations} y={1.1} seed={celebrations} />
+        <CakeBurst key={`cake-${celebrations}`} y={1.1} seed={celebrations} />
       ) : null}
 
       {near && (hovered || aimed) ? (
         <Html
-          position={[0, 1.15, 0]}
+          position={empty ? [0, 0.1, 0.08] : [0, 0.34, 0.24]}
           center
           zIndexRange={[10, 0]}
           style={{ pointerEvents: "none" }}
         >
-          <div className="glass-chip whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium tracking-wide text-[#f6ebdd]">
+          <div className="whitespace-nowrap rounded-md border border-[#ffc7d4]/60 bg-[#c23b5c]/90 px-3 py-1.5 text-xs font-medium tracking-wide text-[#fff2f5] shadow-lg backdrop-blur-sm">
             {prompt}
           </div>
         </Html>

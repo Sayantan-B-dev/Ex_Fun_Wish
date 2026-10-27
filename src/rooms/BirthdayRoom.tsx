@@ -608,7 +608,7 @@ export function Balloons({ paused = false, onPop }: BalloonsProps) {
     <>
       {balloons.map((balloon, index) => (
         <group
-          key={index}
+          key={`balloon-${index}`}
           ref={(node) => {
             groupRefs.current[index] = node;
           }}
@@ -678,7 +678,7 @@ export function Balloons({ paused = false, onPop }: BalloonsProps) {
 
       {bursts.map((burst) => (
         <SparkleBurst
-          key={burst.id}
+          key={`burst-${burst.id}`}
           position={burst.position}
           color={burst.color}
         />
@@ -709,7 +709,7 @@ export function BirthdayRoom({
           position={FRAME_POSITIONS[index]}
           tone={frame.tone}
           trim={room.palette.trim}
-          size={[1.25, 1.5]}
+          size={[1.35, 1.6]}
           image={frame.image}
           caption={frame.caption}
         />
