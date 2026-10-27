@@ -1,6 +1,6 @@
 export const PROFILE = {
-  name: "payel Ghorami",
-  dateOfBirth: "18/08/2005",
+  name: process.env.NEXT_PUBLIC_PROFILE_NAME,
+  dateOfBirth: process.env.NEXT_PUBLIC_PROFILE_DOB,
 } as const;
 
 const ROOMS_COPY = {
@@ -14,19 +14,19 @@ const ROOMS_COPY = {
         id: "greatness-01",
         caption: "Hehe! You got trapped here in this multiverse!!!",
         tone: "#d8c4a4",
-        image: "/images/room1/demo_1_room_1.jpg",
+        image: "/images/room1/room1_1.gif",
       },
       {
         id: "greatness-02",
         caption: "I know you will break through with your mighty power but it's still worth it.",
         tone: "#9fae9d",
-        image: "/images/room1/demo_2_room_1.jpg",
+        image: "/images/room1/room1_2.gif",
       },
       {
         id: "greatness-03",
         caption: "Feel free to move around! I've tried my best to make this temporary cage fun for a few seconds.",
         tone: "#c5a8a0",
-        image: "/images/room1/demo_3_room_1.jpg",
+        image: "/images/room1/room1_3.gif",
       },
     ],
     notes: [
@@ -48,20 +48,20 @@ const ROOMS_COPY = {
         id: "birthday-01",
         caption: "28=2+8=10=1+0=1, well even the day itself has too much aura.",
         tone: "#f3d1b8",
-        image: "/images/room2/demo_1_room_2.jpg",
+        image: "/images/room2/room2_1.gif",
       },
       {
         id: "birthday-02",
         caption: "Eat that damn cake already, before it ends up in my stomach.",
         tone: "#e7b2a5",
-        image: "/images/room2/demo_2_room_2.jpg",
+        image: "/images/room2/room2_2.gif",
       },
     ],
     notes: [],
   },
   wishes: {
     eyebrow: "Room three",
-    title: "Here we meet again!!",
+    title: "'She was a fairyyy'",
     intro: "A few notes from my side.",
     doorLead: "Begin",
     frames: [
@@ -69,19 +69,19 @@ const ROOMS_COPY = {
         id: "wishes-01",
         caption: "Wishing you many happy returns of the day! MORE THAN 1000 yeaars! Become an high elf lol.",
         tone: "#e7dcf2",
-        image: "/images/room3/demo_1_room_3.jpg",
+        image: "/images/room3/room3_1.gif",
       },
       {
         id: "wishes-02",
         caption: "Keep being awesome! Btw, aura loan me mil sakta hai? Interest rate kitna hai? Aise business loss mein hi jaana hai mera, btw.",
         tone: "#d5c7e3",
-        image: "/images/room3/demo_2_room_3.jpg",
+        image: "/images/room3/room3_2.gif",
       },
       {
         id: "wishes-03",
-        caption: "Anyway, I'm so glad and honored to have successfully wasted some of your time reading my 'God knows what' ahh texts.",
+        caption: "I'm so honored that you've let me successfully waste some of your time by making you read my 'God knows what' ahh texts.",
         tone: "#f0e6d4",
-        image: "/images/room3/demo_3_room_3.jpg",
+        image: "/images/room3/room3_3.gif",
       },
     ],
     notes: [
@@ -220,6 +220,8 @@ const UI = {
     cakeReady: "Click to eat the cake",
     cakeEating: "Picking it up...",
     cakeEmpty: "Click to summon a new cake",
+    sit: "Click here to sit",
+    stand: "Shift to stand",
   },
   music: {
     title: "Root music",
