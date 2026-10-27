@@ -154,7 +154,7 @@ async function runPreload(musicUrls: readonly string[]) {
   const totalBytes = sizes.reduce((total, size) => total + size, 0);
   const loadedByUrl = new Map<string, number>();
   const cores = navigator.hardwareConcurrency ?? 4;
-  const limit = cores >= 8 ? 3 : 2;
+  const limit = cores >= 8 ? 4 : 3;
   let completed = 0;
   let failed = 0;
   let lastPublish = 0;
