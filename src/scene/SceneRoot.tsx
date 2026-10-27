@@ -64,7 +64,25 @@ const FADE_MS = 1100;
 
 const DEFAULT_SENSITIVITY = 0.7;
 const DEFAULT_MOVE_SPEED = 3.2;
+/** A thumb on glass wants a firmer stick and a quicker walk than a mouse. */
+const TOUCH_SENSITIVITY = 1;
+const TOUCH_MOVE_SPEED = 4;
 const DEFAULT_FOV = 90;
+
+function isCoarsePointer() {
+  return (
+    typeof window !== "undefined" &&
+    window.matchMedia("(pointer: coarse)").matches
+  );
+}
+
+function defaultSensitivity() {
+  return isCoarsePointer() ? TOUCH_SENSITIVITY : DEFAULT_SENSITIVITY;
+}
+
+function defaultMoveSpeed() {
+  return isCoarsePointer() ? TOUCH_MOVE_SPEED : DEFAULT_MOVE_SPEED;
+}
 
 /** One value keeps the cake stage and the profile score in step. */
 type CakeState = {
@@ -82,19 +100,26 @@ const INITIAL_CAKE: CakeState = {
 
 type WebGLStatus = "checking" | "ready" | "unsupported";
 
-/** Keep the low profile for touch and software rendering; desktop starts balanced. */
+/**
+ * Mobile starts balanced and drops to low only while it actually lags. A phone
+ * mid-range GPU is usually fine on balance, and the fixed low profile thins the
+ * compositor readback path for overlays in a way that balances never do.
+ */
 function detectQuality(): QualityLevel {
-  if (typeof window === "undefined") return "low";
+  if (typeof window === "undefined") return "balanced";
 
   const memory = (navigator as Navigator & { deviceMemory?: number })
     .deviceMemory;
   const cores = navigator.hardwareConcurrency ?? 4;
   const coarse = window.matchMedia("(pointer: coarse)").matches;
 
-  if (coarse || (memory ?? 8) < 4 || cores <= 4 || isSoftwareRenderer()) {
-    return "low";
+  // This replacement only changes the mobile default; software renderers stay
+  // low so the overlay tint path is used there.
+  if (!coarse && (memory ?? 6) >= 4 && cores > 4 && !isSoftwareRenderer()) {
+    return "balanced";
   }
-  return "balanced";
+
+  return "low";
 }
 
 type WebGLProbe = {
@@ -185,10 +210,10 @@ export default function SceneRoot({ musicTracks }: SceneRootProps) {
   const [introFaded, setIntroFaded] = useState(false);
   const [doorOpening, setDoorOpening] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
-  const [sensitivity, setSensitivity] = useState(DEFAULT_SENSITIVITY);
-  const [moveSpeed, setMoveSpeed] = useState(DEFAULT_MOVE_SPEED);
+  const [sensitivity, setSensitivity] = useState(defaultSensitivity);
+  const [moveSpeed, setMoveSpeed] = useState(defaultMoveSpeed);
   const [fov, setFov] = useState(DEFAULT_FOV);
-  const [quality, setQuality] = useState<QualityLevel>("low");
+  const [quality, setQuality] = useState<QualityLevel>("balanced");
   const [recentreKey, setRecentreKey] = useState(0);
   const [seated, setSeated] = useState(false);
   const [cake, setCake] = useState<CakeState>(INITIAL_CAKE);
@@ -402,6 +427,32 @@ export default function SceneRoot({ musicTracks }: SceneRootProps) {
     playPop();
   }, [playPop]);
 
+  const theaterPausedMusic = useRef(false);
+  const musicRef = useRef(music);
+
+  useEffect(() => {
+    musicRef.current = music;
+  }, [music]);
+
+  // The space screen brings its own song, so the root playlist steps aside
+  // while it plays and picks up again when the screen stops. Reading the music
+  // through a ref keeps this callback stable for the room that calls it.
+  const handleTheaterChange = useCallback((active: boolean) => {
+    const player = musicRef.current;
+
+    if (active) {
+      if (player.playing) {
+        theaterPausedMusic.current = true;
+        player.togglePlay();
+      }
+      return;
+    }
+
+    if (!theaterPausedMusic.current) return;
+    theaterPausedMusic.current = false;
+    if (!player.playing) player.togglePlay();
+  }, []);
+
   const goToNextRoom = useCallback(() => {
     if (transitionRef.current) return;
 
@@ -442,9 +493,7 @@ export default function SceneRoot({ musicTracks }: SceneRootProps) {
     }, DOOR_OPEN_MS + FADE_MS);
   }, [activeRoom, playDoor]);
 
-  const coarsePointer =
-    typeof window !== "undefined" &&
-    window.matchMedia("(pointer: coarse)").matches;
+  const coarsePointer = isCoarsePointer();
   // The touch HUD has no room for a hint; its controls are on screen and
   // listed in the menu.
   const movementHint = "WASD walk · Space jumps · E enters · Esc menu";
@@ -516,6 +565,7 @@ export default function SceneRoot({ musicTracks }: SceneRootProps) {
                   onPetCat={playPet}
                   onCatLookChange={handleCatLookChange}
                   onBalloonPop={handleBalloonPop}
+                  onTheaterChange={handleTheaterChange}
                 />
               </Canvas>
             </ErrorBoundary>
@@ -622,7 +672,7 @@ export default function SceneRoot({ musicTracks }: SceneRootProps) {
               {coarsePointer ? (
                 <>
                   {seated ? (
-                    <p className="pointer-events-none absolute inset-x-0 top-24 flex justify-center px-4">
+                    <p className="pointer-events-none absolute inset-x-0 bottom-8 flex justify-center px-4">
                       <span className="rounded-md border border-[#ffe1a8]/70 bg-[#c99b52]/90 px-3 py-1 text-center text-[0.7rem] font-semibold tracking-wide text-white shadow-lg">
                         {CONTENT.ui.prompts.standCoarse}
                       </span>
@@ -639,18 +689,18 @@ export default function SceneRoot({ musicTracks }: SceneRootProps) {
 
                   <div className="absolute bottom-8 right-8 flex items-end gap-3">
                     <div className="pointer-events-auto">
+                      <TouchJoystick
+                        inputRef={lookInputRef}
+                        label={CONTENT.ui.touch.look}
+                        disabled={paused}
+                      />
+                    </div>
+                    <div className="pointer-events-auto">
                       <ProfileCard
                         cameraLookRef={cameraLookRef}
                         cakesEaten={cake.cakesEaten}
                         onOpenOptions={() => setOptionsOpen(true)}
                         compact
-                      />
-                    </div>
-                    <div className="pointer-events-auto">
-                      <TouchJoystick
-                        inputRef={lookInputRef}
-                        label={CONTENT.ui.touch.look}
-                        disabled={paused}
                       />
                     </div>
                   </div>
@@ -745,8 +795,8 @@ export default function SceneRoot({ musicTracks }: SceneRootProps) {
               onQualityChange={setQuality}
               onRecentre={() => setRecentreKey((key) => key + 1)}
               onReset={() => {
-                setSensitivity(DEFAULT_SENSITIVITY);
-                setMoveSpeed(DEFAULT_MOVE_SPEED);
+                setSensitivity(defaultSensitivity());
+                setMoveSpeed(defaultMoveSpeed());
                 setFov(DEFAULT_FOV);
                 setQuality(detectQuality());
               }}
@@ -809,7 +859,7 @@ function RoomHeader({
             : "text-[0.75rem] tracking-[0.32em]"
         }`}
       >
-        For my BossGirl
+        For The BossLady
       </p>
       <p
         className={`text-[#f6ebdd]/70 ${

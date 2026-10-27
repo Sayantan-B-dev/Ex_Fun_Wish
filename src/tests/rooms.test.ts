@@ -52,7 +52,7 @@ describe("room navigation", () => {
     expect(ROOM_ORDER.map(getDoorLabel)).toEqual([
       "Continue to Birthday Girl",
       "Enter Make a Wish",
-      "Begin BossGirl HQ",
+      "Begin BossLady HQ",
     ]);
   });
 
@@ -81,6 +81,33 @@ describe("room navigation", () => {
         expect(frame.image.startsWith("/")).toBe(true);
         expect(existsSync(resolve(publicDir, frame.image.slice(1)))).toBe(true);
       }
+    }
+  });
+
+  // A GIF used as a texture source freezes on one frame on phones, so the
+  // animated frames ship as short clips instead; a still frame stays an image.
+  it("carries no GIF frame that would freeze on a phone", () => {
+    const images = ROOM_ORDER.flatMap((id) =>
+      ROOMS[id].frames.flatMap((frame) => (frame.image ? [frame.image] : [])),
+    );
+
+    expect(images.length).toBeGreaterThan(0);
+    for (const image of images) {
+      expect(image.endsWith(".gif")).toBe(false);
+    }
+  });
+
+  it("keeps the animated frame clips on disk", () => {
+    const publicDir = resolve(process.cwd(), "public");
+    const clips = ROOM_ORDER.flatMap((id) =>
+      ROOMS[id].frames.flatMap((frame) =>
+        frame.image && frame.image.endsWith(".mp4") ? [frame.image] : [],
+      ),
+    );
+
+    expect(clips.length).toBeGreaterThan(0);
+    for (const clip of clips) {
+      expect(existsSync(resolve(publicDir, clip.slice(1)))).toBe(true);
     }
   });
 
@@ -141,6 +168,21 @@ describe("room navigation", () => {
     for (const track of tracks) {
       expect(
         existsSync(resolve(process.cwd(), "public", decodeURIComponent(track.url.slice(1)))),
+      ).toBe(true);
+    }
+  });
+
+  it("keeps the space cinema video on disk", () => {
+    const source = readFileSync(
+      resolve(process.cwd(), "src/components/SpaceTheater.tsx"),
+      "utf8",
+    );
+    const urls = [...source.matchAll(/["'`](\/vid\/[^"'`]+\.mp4)["'`]/g)];
+
+    expect(urls.length).toBeGreaterThan(0);
+    for (const [, url] of urls) {
+      expect(
+        existsSync(resolve(process.cwd(), "public", url.slice(1))),
       ).toBe(true);
     }
   });

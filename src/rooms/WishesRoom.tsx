@@ -3,6 +3,7 @@
 import type { RoomViewProps } from "@/components/RoomStage";
 import { RoomStage } from "@/components/RoomStage";
 import { FloatingCats } from "@/components/FloatingCats";
+import { SpaceTheater } from "@/components/SpaceTheater";
 import { PictureFrame } from "@/components/PictureFrame";
 import { Model } from "@/components/Model";
 import { BACK_WALL_INNER_Z } from "@/components/RoomShell";
@@ -39,6 +40,7 @@ export function WishesRoom({
   opening,
   paused,
   onCatLookChange,
+  onTheaterChange,
 }: RoomViewProps) {
   return (
     <RoomStage
@@ -60,6 +62,8 @@ export function WishesRoom({
       ))}
 
       <FloatingCats paused={paused} onLookChange={onCatLookChange} />
+
+      <SpaceTheater onPlayingChange={onTheaterChange} />
 
       <Model
         url={TABLE}

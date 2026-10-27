@@ -28,6 +28,8 @@ export type RoomViewProps = {
   onPetCat?: () => void;
   onCatLookChange?: (active: boolean) => void;
   onBalloonPop?: () => void;
+  /** The wishes room's space screen reports when its movie is running. */
+  onTheaterChange?: (playing: boolean) => void;
 };
 
 // The stage places the door and the wall copy; the notes are read by the room
