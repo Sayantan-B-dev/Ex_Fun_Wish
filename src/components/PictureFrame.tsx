@@ -1,6 +1,6 @@
 "use client";
 
-import { useThree } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import {
   Component,
   useEffect,
@@ -11,6 +11,7 @@ import {
 } from "react";
 import {
   CanvasTexture,
+  LinearFilter,
   PlaneGeometry,
   SRGBColorSpace,
   Vector3,
@@ -33,6 +34,12 @@ type PictureFrameProps = {
 const CAPTION_RANGE = 4.2;
 // A drag across the frame (touch look) should not toggle the caption.
 const TAP_TOLERANCE = 6;
+// The caption sheet takes the lower half of the photo.
+const CAPTION_HEIGHT_RATIO = 0.5;
+// GIF frames are re-uploaded at 30 fps from a small canvas, not decoded into
+// the scene as a giant still.
+const GIF_FRAME_MS = 1000 / 30;
+const GIF_TEXTURE_SIZE = 512;
 
 const FRAME_MODEL = MODELS.frame;
 
@@ -93,6 +100,75 @@ class PhotoBoundary extends Component<PhotoBoundaryProps, { failed: boolean }> {
   }
 }
 
+function isGifUrl(url: string) {
+  return url.toLowerCase().split("?")[0].endsWith(".gif");
+}
+
+/** Minimal WebCodecs shape, kept local so the app still typechecks without it. */
+type GifFrame = {
+  image: { duration: number | null; close: () => void };
+};
+type GifDecoder = {
+  tracks: {
+    ready: Promise<void>;
+    selectedTrack: { frameCount: number } | null;
+  };
+  decode: (options: { frameIndex: number }) => Promise<GifFrame>;
+  close: () => void;
+};
+
+function getImageDecoder() {
+  return (
+    globalThis as unknown as {
+      ImageDecoder?: new (init: {
+        data: ArrayBuffer;
+        type: string;
+      }) => GifDecoder;
+    }
+  ).ImageDecoder;
+}
+
+/**
+ * TextureLoader hands back an HTMLImageElement, and some browsers stop
+ * advancing its frames once it is only used as a texture source. Blitting that
+ * image into a small canvas on a timer and re-uploading the canvas keeps every
+ * GIF moving, at a predictable cost no matter how large the source animation is.
+ */
+function usePhotoTexture(url: string) {
+  const source = getImageTexture(url);
+
+  return useMemo(() => {
+    const image = source?.image as HTMLImageElement | null | undefined;
+    const ready = Boolean(image?.complete && image.naturalWidth > 0);
+
+    if (isGifUrl(url) && image && ready) {
+      const scale = Math.min(
+        1,
+        GIF_TEXTURE_SIZE /
+          Math.max(image.naturalWidth, image.naturalHeight),
+      );
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const context = canvas.getContext("2d");
+      context?.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+      const texture = new CanvasTexture(canvas);
+      texture.colorSpace = SRGBColorSpace;
+      texture.anisotropy = 1;
+      // Mipmaps would be rebuilt on every animated upload; linear filtering is
+      // enough at the distance the gallery is viewed from.
+      texture.generateMipmaps = false;
+      texture.minFilter = LinearFilter;
+      texture.needsUpdate = true;
+
+      return { texture, canvas, context, image };
+    }
+
+    return { texture: source, canvas: null, context: null, image: null };
+  }, [source, url]);
+}
+
 function FramePhoto({
   url,
   width,
@@ -102,13 +178,186 @@ function FramePhoto({
   width: number;
   height: number;
 }) {
-  const texture = getImageTexture(url);
+  const photo = usePhotoTexture(url);
+  const texture = photo.texture;
+  const elapsed = useRef(0);
+  const decoderRef = useRef<GifDecoder | null>(null);
+
+  // An HTMLImageElement can stop advancing once it is only used as a texture
+  // source. Decode the GIF explicitly instead, then paint each frame into the
+  // canvas texture at its authored delay.
+  useEffect(() => {
+    const canvas = photo.canvas;
+    const context = photo.context;
+    const canvasTexture = photo.texture;
+    const Decoder = getImageDecoder();
+    if (!canvas || !context || !canvasTexture || !isGifUrl(url) || !Decoder) {
+      return;
+    }
+
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let decoder: GifDecoder | null = null;
+    let pending: Promise<GifFrame> | null = null;
+
+    // Every decode is marked handled at creation: closing the decoder during
+    // a room change rejects the in-flight frame and would otherwise surface as
+    // an unhandled AbortError.
+    const decodeFrame = (target: GifDecoder, index: number) => {
+      const request = target.decode({ frameIndex: index });
+      request.catch(() => undefined);
+      return request;
+    };
+
+    const play = async () => {
+      try {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.arrayBuffer();
+        if (cancelled) return;
+
+        const active = new Decoder({ data, type: "image/gif" });
+        decoder = active;
+        if (!cancelled) decoderRef.current = active;
+        await active.tracks.ready;
+        if (cancelled) return;
+
+        const track = active.tracks.selectedTrack;
+        const frameCount = track?.frameCount ?? 0;
+        if (!track || frameCount < 2) throw new Error("Not an animation");
+
+        let index = 0;
+        pending = decodeFrame(active, index);
+
+        while (!cancelled) {
+          const { image } = await pending;
+          if (cancelled) {
+            try {
+              image.close();
+            } catch {
+              // ignore
+            }
+            break;
+          }
+
+          try {
+            context.drawImage(
+              image as unknown as CanvasImageSource,
+              0,
+              0,
+              canvas.width,
+              canvas.height,
+            );
+            canvasTexture.needsUpdate = true;
+          } catch {
+            // ignore draw errors
+          }
+
+          // Clip absurd delays so a broken GIF cannot freeze the frame.
+          const delay = Math.max(
+            20,
+            Math.min(1000, (image.duration ?? 100000) / 1000),
+          );
+          try {
+            image.close();
+          } catch {
+            // ignore
+          }
+          if (cancelled) break;
+          index = (index + 1) % frameCount;
+          pending = decodeFrame(active, index);
+
+          await new Promise<void>((resolve) => {
+            if (cancelled) {
+              resolve();
+              return;
+            }
+            // The timer is cleared on unmount, so the wait still ends there.
+            timer = setTimeout(() => {
+              timer = null;
+              resolve();
+            }, delay);
+          });
+        }
+      } catch {
+        // Fall back to copying the image element below.
+        try {
+          decoder?.close();
+        } catch {
+          // ignore
+        }
+        decoder = null;
+        if (!cancelled) decoderRef.current = null;
+      } finally {
+        try {
+          pending?.then(({ image }) => {
+            try {
+              image.close();
+            } catch {
+              // ignore
+            }
+          }).catch(() => undefined);
+        } catch {
+          // ignore
+        }
+        pending = null;
+      }
+    };
+
+    void play();
+
+    return () => {
+      cancelled = true;
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      try {
+        decoder?.close();
+      } catch {
+        // ignore
+      }
+      decoderRef.current = null;
+    };
+  }, [photo, url]);
+
+  useFrame((_, delta) => {
+    // The decoder owns the canvas while it runs; this path is the fallback.
+    if (decoderRef.current) return;
+    if (!texture || !photo.context || !photo.canvas || !photo.image) return;
+
+    elapsed.current += delta * 1000;
+    if (elapsed.current < GIF_FRAME_MS) return;
+    elapsed.current %= GIF_FRAME_MS;
+
+    try {
+      photo.context.drawImage(
+        photo.image,
+        0,
+        0,
+        photo.canvas.width,
+        photo.canvas.height,
+      );
+      texture.needsUpdate = true;
+    } catch {
+      // A frame decoded late simply waits for the next tick.
+    }
+  });
+
+  // Only the local GIF canvas belongs to this frame; the shared loader texture
+  // is cached for the whole session and must not be disposed here.
+  useEffect(() => () => {
+    if (photo.canvas) photo.texture.dispose();
+  }, [photo]);
 
   // Cover-fit through UVs so the shared loader texture is never mutated and
   // the photo fills the opening instead of stretching.
   const geometry = useMemo(() => {
     const next = new PlaneGeometry(width, height);
-    const image = texture.image as { width?: number; height?: number } | null;
+    const image = texture?.image as
+      | { width?: number; height?: number }
+      | null
+      | undefined;
     const imageWidth = image?.width ?? 0;
     const imageHeight = image?.height ?? 0;
 
@@ -147,6 +396,8 @@ function FramePhoto({
   useEffect(() => () => geometry.dispose(), [geometry]);
 
   const edge = useMemo(() => getEdgeFade(), []);
+
+  if (!texture) return null;
 
   return (
     <>
@@ -197,7 +448,7 @@ export function PictureFrame({
   };
 
   const showCaption = Boolean(caption) && near && (hovered || pinned);
-  const captionHeight = height * 0.4;
+  const captionHeight = height * CAPTION_HEIGHT_RATIO;
   const mouldingWidth = width + 0.3;
   const mouldingHeight = height + 0.3;
 
@@ -264,8 +515,8 @@ export function PictureFrame({
         <WallText
           text={caption ?? ""}
           position={[0, 0, 0.088]}
-          size={[width * 0.94, height * 0.34]}
-          fontSize={84}
+          size={[width * 0.92, captionHeight * 0.84]}
+          fontSize={72}
           fontWeight={500}
           color="#f6ebdd"
           opacity={showCaption ? 0.96 : 0}
