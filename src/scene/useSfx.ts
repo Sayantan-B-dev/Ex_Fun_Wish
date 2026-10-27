@@ -46,7 +46,7 @@ export function useSfx() {
     const walk = new Audio(WALK_URL);
     walk.preload = "auto";
     walk.loop = true;
-    walk.volume = 0.3;
+    walk.volume = 0.55;
 
     const eat = new Audio(EAT_URL);
     eat.preload = "auto";
