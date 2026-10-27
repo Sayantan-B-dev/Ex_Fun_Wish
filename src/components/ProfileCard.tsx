@@ -195,26 +195,43 @@ export function ProfileAvatar({
 type ProfileFactsProps = {
   cakesEaten: number;
   className?: string;
+  /** Stack labels over values in the narrow corner card so nothing truncates. */
+  stacked?: boolean;
 };
 
-export function ProfileFacts({ cakesEaten, className = "" }: ProfileFactsProps) {
+export function ProfileFacts({
+  cakesEaten,
+  className = "",
+  stacked = false,
+}: ProfileFactsProps) {
   const labels = CONTENT.ui.profileFacts;
+  const row = stacked
+    ? "space-y-0.5"
+    : "flex items-baseline justify-between gap-2";
 
   return (
-    <dl className={`space-y-1 ${className}`}>
-      <div className="flex items-baseline justify-between gap-2">
+    <dl className={`space-y-1.5 ${className}`}>
+      <div className={row}>
         <dt className="text-[0.75rem] uppercase tracking-[0.18em] text-[#f6ebdd]/40">
           {labels.name}
         </dt>
-        <dd className="truncate font-script text-lg leading-4 text-[#f6ebdd]">
+        <dd
+          className={`break-words font-script text-lg leading-5 text-[#f6ebdd] ${
+            stacked ? "" : "min-w-0 truncate text-right"
+          }`}
+        >
           {CONTENT.profile.name}
         </dd>
       </div>
-      <div className="flex items-baseline justify-between gap-2">
+      <div className={row}>
         <dt className="text-[0.75rem] uppercase tracking-[0.18em] text-[#f6ebdd]/40">
           {labels.dateOfBirth}
         </dt>
-        <dd className="truncate font-mono text-sm text-[#f6ebdd]">
+        <dd
+          className={`break-words font-mono text-sm text-[#f6ebdd] ${
+            stacked ? "" : "min-w-0 truncate text-right"
+          }`}
+        >
           {CONTENT.profile.dateOfBirth}
         </dd>
       </div>
@@ -251,6 +268,7 @@ export function ProfileCard({
 
           <ProfileFacts
             cakesEaten={cakesEaten}
+            stacked
             className="min-w-0 flex-1 text-[0.9rem] leading-5"
           />
         </div>
