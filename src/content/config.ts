@@ -15,13 +15,13 @@ const ROOMS_COPY = {
       },
       {
         id: "greatness-02",
-        caption: "I know you'll break through with your mighty power, but it's still worth it.",
+        caption: "I know you'll break through this universe with your mighty power, but it's still worth it.",
         tone: "#9fae9d",
         image: "/images/room1/room1_2.mp4",
       },
       {
         id: "greatness-03",
-        caption: "Feel free to move around! I've tried my best to make this temporary cage fun, even if only for a few seconds.",
+        caption: "Feel free to move around! I've tried my best to make this temporary cage fun, even if only for a few seconds. I've put some notes on the tables.",
         tone: "#c5a8a0",
         image: "/images/room1/room1_3.mp4",
       },
@@ -66,7 +66,7 @@ const ROOMS_COPY = {
     eyebrow: "Room three",
     title: "'She was a fairyyy'",
     intro: "I've left you a few notes on the table...",
-    doorLead: "Back to Room One",
+    doorLead: "Back to Room One (dont forget the red button in this room)",
     frames: [
       {
         id: "wishes-01",
