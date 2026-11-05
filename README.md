@@ -164,8 +164,8 @@ The dev server runs at `http://localhost:3000`. The actual `package.json` script
 The profile reads its name and birth date from `.env`:
 
 ```bash
-NEXT_PUBLIC_PROFILE_NAME="Koyel Ghosh"
-NEXT_PUBLIC_PROFILE_DOB="28/10/2005"
+NEXT_PUBLIC_PROFILE_NAME=<Name>
+NEXT_PUBLIC_PROFILE_DOB=<Birth Day>
 ```
 
 The date accepts `DD/MM/YYYY` or `YYYY-MM-DD` and is read as local midnight for the live age counter.

@@ -1,5 +1,5 @@
-const DEFAULT_NAME = "Koyel Ghosh";
-const DEFAULT_DOB = "28/10/2005";
+const DEFAULT_NAME = "Firstname Lastname";
+const DEFAULT_DOB = "01/01/2026";
 
 export const PROFILE = {
   name: process.env.NEXT_PUBLIC_PROFILE_NAME?.trim() || DEFAULT_NAME,
